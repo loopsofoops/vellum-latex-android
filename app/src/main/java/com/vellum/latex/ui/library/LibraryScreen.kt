@@ -56,6 +56,7 @@ fun LibraryScreen(
 
     Scaffold(
         containerColor = palette.canvas,
+        contentWindowInsets = WindowInsets.safeDrawing,
         floatingActionButton = {
             if (activeFilter != LibraryFilter.TRASH) {
                 Row(
@@ -83,7 +84,7 @@ fun LibraryScreen(
                 .padding(innerPadding)
                 .padding(horizontal = 18.dp)
         ) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -250,17 +251,18 @@ fun LibraryScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .navigationBarsPadding()
                     .padding(horizontal = 18.dp)
-                    .padding(bottom = 30.dp)
+                    .padding(bottom = 26.dp)
             ) {
                 Text("New Manuscript", style = MaterialTheme.typography.headlineSmall, color = palette.inkPrimary)
                 Spacer(Modifier.height(4.dp))
-                Text("Choose an offline template or start completely blank.", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
+                Text("Choose an offline template, domain example, or full engine stress test.", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
                 Spacer(Modifier.height(14.dp))
 
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.heightIn(max = 420.dp)
+                    modifier = Modifier.heightIn(max = 460.dp)
                 ) {
                     items(templates) { tpl ->
                         Row(

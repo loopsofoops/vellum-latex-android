@@ -12,12 +12,12 @@
     padding: 0;
     background: transparent;
     overflow-x: auto;
-    overflow-y: hidden;
+    overflow-y: visible;
     -webkit-font-smoothing: antialiased;
   }
   #lens {
-    min-height: 40px;
-    padding: 8px 14px;
+    min-height: 44px;
+    padding: 10px 14px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -27,7 +27,7 @@
   }
   body.dark #lens { color: #F2F2F7; }
   #lens.stale { opacity: 0.62; }
-  .katex-display { margin: 0 !important; }
+  .katex-display { margin: 0 !important; padding: 2px 0; }
 </style>
 </head>
 <body>
@@ -39,12 +39,26 @@
   var baseMacros = {
     "\\R": "\\mathbb{R}", "\\N": "\\mathbb{N}", "\\Z": "\\mathbb{Z}",
     "\\Q": "\\mathbb{Q}", "\\C": "\\mathbb{C}", "\\E": "\\mathbb{E}",
-    "\\P": "\\mathbb{P}", "\\dd": "\\,\\mathrm{d}"
+    "\\P": "\\mathbb{P}", "\\H": "\\mathcal{H}", "\\dd": "\\,\\mathrm{d}",
+    "\\ket": "\\left|#1\\right\\rangle", "\\bra": "\\left\\langle #1\\right|",
+    "\\braket": "\\left\\langle #1 \\middle| #2 \\right\\rangle",
+    "\\tr": "\\operatorname{tr}", "\\argmax": "\\operatorname*{arg\\,max}",
+    "\\argmin": "\\operatorname*{arg\\,min}"
   };
+
+  function decodeUtf8Base64(b64) {
+    var bin = atob(b64);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    if (typeof TextDecoder !== "undefined") {
+      return new TextDecoder("utf-8").decode(bytes);
+    }
+    return decodeURIComponent(escape(bin));
+  }
 
   window.renderLens = function (payloadB64) {
     try {
-      var data = JSON.parse(decodeURIComponent(escape(atob(payloadB64))));
+      var data = JSON.parse(decodeUtf8Base64(payloadB64));
       document.body.className = data.dark ? "dark" : "";
       var expr = (data.math || "").trim();
       var macros = Object.assign({}, baseMacros, data.macros || {});

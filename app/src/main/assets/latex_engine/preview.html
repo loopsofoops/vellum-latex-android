@@ -21,9 +21,24 @@
   var dynamicStyle = document.getElementById("dynamic-page-style");
   var longPressTimer = null;
 
+  function decodeUtf8Base64(b64) {
+    var bin = atob(b64);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    if (typeof TextDecoder !== "undefined") {
+      return new TextDecoder("utf-8").decode(bytes);
+    }
+    return decodeURIComponent(escape(bin));
+  }
+
+  window.onerror = function (msg) {
+    var root = document.getElementById("sheet-root") || stage;
+    if (root) root.innerHTML = '<div class="math-err">Engine error: ' + String(msg) + '</div>';
+  };
+
   window.vellumRender = function (payloadB64) {
     try {
-      var jsonStr = decodeURIComponent(escape(atob(payloadB64)));
+      var jsonStr = decodeUtf8Base64(payloadB64);
       var data = JSON.parse(jsonStr);
 
       document.body.className = "";
@@ -40,7 +55,7 @@
                         data.paperSize === "A5" ? "A5" :
                         data.paperSize === "SLIDE_16_9" ? "16in 9in" : "A4";
       dynamicStyle.textContent =
-        ":root { --base-size: " + ptSize + "pt; --page-padding-v: " + Math.round(marginMm * 1.4) + "px; --page-padding-h: " + Math.round(marginMm * 1.3) + "px; }\n" +
+        ":root { --base-size: " + ptSize + "pt; --page-padding-v: " + Math.round(marginMm * 1.3) + "px; --page-padding-h: " + Math.round(marginMm * 1.15) + "px; }\n" +
         "@page { size: " + pageSizeCss + "; margin: " + marginMm + "mm; }";
 
       var result = window.VellumCompiler.compile(data.source || "", {
@@ -70,14 +85,15 @@
         sheet.className = "vellum-sheet" + (result.twoColumn ? " two-column" : "");
         var headerHtml = data.runningHeader ? '<div class="sheet-running-header"><span>' + data.runningHeader + '</span><span></span></div>' : "";
         var footerHtml = data.showPageNumbers ? '<div class="sheet-running-footer">— 1 —</div>' : "";
-        sheet.innerHTML = headerHtml + result.html + footerHtml;
+        sheet.innerHTML = headerHtml + (result.html || '<p class="tex-para" style="color:var(--ink-muted)">Empty document. Begin typing LaTeX to preview.</p>') + footerHtml;
       }
 
       if (window.VellumBridge && window.VellumBridge.onRenderComplete) {
         window.VellumBridge.onRenderComplete();
       }
     } catch (err) {
-      sheet.innerHTML = '<div class="math-err">Render error: ' + err.message + "</div>";
+      var target = document.getElementById("sheet-root") || stage;
+      target.innerHTML = '<div class="math-err">Render error: ' + (err && err.message ? err.message : String(err)) + "</div>";
     }
   };
 

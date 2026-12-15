@@ -17,8 +17,10 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -36,24 +38,32 @@ import org.json.JSONObject
 @Composable
 fun LiveMathLensOverlay(
     activeMath: ActiveMathSpan?,
-    userMacros: Map<String, String>,
+    macros: Map<String, String>,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalVellumPalette.current
     var lensWebView by remember { mutableStateOf<WebView?>(null) }
     var isReady by remember { mutableStateOf(false) }
+    var collapsed by remember { mutableStateOf(false) }
 
-    LaunchedEffect(activeMath, isReady, palette.isDark, userMacros) {
+    LaunchedEffect(activeMath, isReady, palette.isDark, macros, collapsed) {
         val wv = lensWebView ?: return@LaunchedEffect
-        if (!isReady || activeMath == null) return@LaunchedEffect
+        if (!isReady || activeMath == null || collapsed) return@LaunchedEffect
         val payload = JSONObject().apply {
             put("math", activeMath.rawMath)
             put("displayMode", activeMath.displayMode)
             put("dark", palette.isDark)
-            put("macros", JSONObject(userMacros))
+            put("macros", JSONObject(macros))
         }
         val b64 = Base64.encodeToString(payload.toString().toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
         wv.evaluateJavascript("window.renderLens('$b64');", null)
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            lensWebView?.destroy()
+            lensWebView = null
+        }
     }
 
     AnimatedVisibility(
@@ -77,49 +87,59 @@ fun LiveMathLensOverlay(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 12.dp, end = 12.dp, top = 6.dp),
+                        .clickable { collapsed = !collapsed }
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(palette.accent)
+                        )
+                        Text(
+                            text = if (activeMath?.displayMode == true) "DISPLAY MATH LENS" else "INLINE MATH LENS",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.inkTertiary
+                        )
+                    }
                     Text(
-                        text = if (activeMath?.displayMode == true) "DISPLAY MATH" else "INLINE MATH",
-                        style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
-                        color = palette.inkTertiary
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(palette.accent)
+                        text = if (collapsed) "Expand" else "Hide",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.accent
                     )
                 }
 
-                AndroidView(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp, max = 124.dp),
-                    factory = { ctx ->
-                        val loader = WebViewAssetLoader.Builder()
-                            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(ctx))
-                            .build()
-                        WebView(ctx).apply {
-                            setBackgroundColor(AndroidColor.TRANSPARENT)
-                            settings.javaScriptEnabled = true
-                            settings.blockNetworkLoads = true
-                            settings.cacheMode = WebSettings.LOAD_NO_CACHE
-                            webViewClient = object : WebViewClient() {
-                                override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? =
-                                    loader.shouldInterceptRequest(r.url)
+                if (!collapsed) {
+                    AndroidView(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp, max = 136.dp),
+                        factory = { ctx ->
+                            val loader = WebViewAssetLoader.Builder()
+                                .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(ctx))
+                                .build()
+                            WebView(ctx).apply {
+                                setBackgroundColor(AndroidColor.TRANSPARENT)
+                                settings.javaScriptEnabled = true
+                                settings.blockNetworkLoads = true
+                                settings.cacheMode = WebSettings.LOAD_NO_CACHE
+                                webViewClient = object : WebViewClient() {
+                                    override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? =
+                                        loader.shouldInterceptRequest(r.url)
 
-                                override fun onPageFinished(v: WebView?, url: String?) {
-                                    isReady = true
+                                    override fun onPageFinished(v: WebView?, url: String?) {
+                                        isReady = true
+                                    }
                                 }
+                                loadUrl("https://appassets.androidplatform.net/assets/latex_engine/math_lens.html")
+                                lensWebView = this
                             }
-                            loadUrl("https://appassets.androidplatform.net/assets/latex_engine/math_lens.html")
-                            lensWebView = this
                         }
-                    }
-                )
+                    )
+                }
             }
         }
     }

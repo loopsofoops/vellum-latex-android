@@ -75,7 +75,7 @@ fun ContextualSymbolRail(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .height(50.dp)
                     .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -129,7 +129,7 @@ fun ContextualSymbolRail(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .height(50.dp)
                     .padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -219,15 +219,13 @@ fun ContextualSymbolRail(
                                     .padding(horizontal = 9.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        text = if (swipedUp) k.swipeUpLabel else k.label,
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = if (swipedUp) palette.accent else palette.inkPrimary
-                                    )
-                                }
+                                Text(
+                                    text = if (swipedUp) k.swipeUpLabel else k.label,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (swipedUp) palette.accent else palette.inkPrimary
+                                )
                             }
                         }
 

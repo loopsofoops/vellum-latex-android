@@ -54,6 +54,7 @@ fun SymbolDictionarySheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.78f)
+                .navigationBarsPadding()
                 .padding(horizontal = 16.dp)
         ) {
             Text("Symbol Dictionary", style = MaterialTheme.typography.headlineSmall, color = palette.inkPrimary)
@@ -72,7 +73,7 @@ fun SymbolDictionarySheet(
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.weight(1f)) {
                     if (query.isEmpty()) {
-                        Text("Search by name or concept (e.g. approximately, gradient)", style = MaterialTheme.typography.bodyMedium, color = palette.inkTertiary)
+                        Text("Search by name or concept (e.g. approximately, ket)", style = MaterialTheme.typography.bodyMedium, color = palette.inkTertiary)
                     }
                     BasicTextField(
                         value = query,
@@ -120,7 +121,7 @@ fun SymbolDictionarySheet(
                 columns = GridCells.Adaptive(minSize = 82.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(bottom = 28.dp),
+                contentPadding = PaddingValues(bottom = 24.dp),
                 modifier = Modifier.weight(1f)
             ) {
                 items(filtered) { sym ->
@@ -186,9 +187,10 @@ fun TableAndMatrixStudioSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp, vertical = 4.dp)
-                .padding(bottom = 32.dp)
+                .padding(bottom = 24.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

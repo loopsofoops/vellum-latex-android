@@ -105,9 +105,10 @@ fun PdfExportStudioSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.88f)
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp)
-                .padding(bottom = 32.dp)
+                .padding(bottom = 26.dp)
         ) {
             Text("Export Studio", style = MaterialTheme.typography.headlineSmall, color = palette.inkPrimary)
             Text("True vector PDF with selectable text and embedded math fonts.", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)

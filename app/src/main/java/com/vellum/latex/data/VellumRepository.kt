@@ -62,23 +62,31 @@ class VellumRepository(private val context: Context) {
     }
 
     private fun ensureSeeded() {
+        val templates = builtInTemplates()
         if (!indexFile.exists()) {
-            val welcome = createDocument(
-                title = "Spectral Calculus Notes",
-                initialContent = builtInTemplates()[0].mainTex,
-                isProject = false,
-                tags = listOf("Mathematics", "Quick Note")
-            )
-            val paper = createDocument(
-                title = "Variational Methods Paper",
-                initialContent = builtInTemplates()[1].mainTex,
-                isProject = true,
-                bibContent = builtInTemplates()[1].bibTex,
-                tags = listOf("Paper", "Physics")
-            )
-            updateDocumentMeta(welcome.copy(isPinned = true))
-            updateDocumentMeta(paper)
+            val stress = templates.first { it.id == "stress_test" }
+            val quick = templates.first { it.id == "quick_note" }
+            val paper = templates.first { it.id == "academic_paper" }
+            val quantum = templates.first { it.id == "quantum_mech" }
+
+            val dStress = createDocument(stress.name, stress.mainTex, isProject = true, bibContent = stress.bibTex, tags = listOf("Stress Test", "Showcase"))
+            val dQuick = createDocument("Spectral Calculus Notes", quick.mainTex, isProject = false, tags = listOf("Mathematics", "Quick Note"))
+            val dPaper = createDocument("Variational Methods Paper", paper.mainTex, isProject = true, bibContent = paper.bibTex, tags = listOf("Paper", "Physics"))
+            val dQuantum = createDocument(quantum.name, quantum.mainTex, isProject = false, tags = listOf("Physics"))
+
+            updateDocumentMeta(dStress.copy(isPinned = true))
+            updateDocumentMeta(dQuick.copy(isPinned = true))
+            updateDocumentMeta(dPaper)
+            updateDocumentMeta(dQuantum)
+            prefs.edit().putBoolean("v2_stress_seeded", true).apply()
+        } else if (!prefs.getBoolean("v2_stress_seeded", false)) {
+            // Add Master Stress Test cleanly on upgrade for existing users without touching their docs
+            val stress = templates.first { it.id == "stress_test" }
+            val dStress = createDocument(stress.name, stress.mainTex, isProject = true, bibContent = stress.bibTex, tags = listOf("Stress Test", "Showcase"))
+            updateDocumentMeta(dStress.copy(isPinned = true))
+            prefs.edit().putBoolean("v2_stress_seeded", true).apply()
         }
+
         if (!snippetsFile.exists()) {
             val defaults = listOf(
                 UserSnippet("s1", "\\R", "Real Numbers", "\\mathbb{R}", isMacro = true, macroExpansion = "\\mathbb{R}"),
@@ -86,7 +94,8 @@ class VellumRepository(private val context: Context) {
                 UserSnippet("s3", "\\pd", "Partial Derivative", "\\frac{\\partial •}{\\partial •}", isMacro = false),
                 UserSnippet("s4", "\\align", "Align Environment", "\\begin{align}\n  • &= • \\\\\n  &= •\n\\end{align}", isMacro = false),
                 UserSnippet("s5", "\\thm", "Theorem Block", "\\begin{theorem}[•]\n  •\n\\end{theorem}", isMacro = false),
-                UserSnippet("s6", "\\cases", "Piecewise Function", "\\begin{cases}\n  • & \\text{if } • \\\\\n  • & \\text{otherwise}\n\\end{cases}", isMacro = false)
+                UserSnippet("s6", "\\cases", "Piecewise Function", "\\begin{cases}\n  • & \\text{if } • \\\\\n  • & \\text{otherwise}\n\\end{cases}", isMacro = false),
+                UserSnippet("s7", "\\box", "Callout Box", "\\begin{tcolorbox}[title=•]\n  •\n\\end{tcolorbox}", isMacro = false)
             )
             saveSnippets(defaults)
         }
@@ -459,6 +468,8 @@ $body
         val cleaned = tex
             .replace(Regex("\\\\documentclass.*"), "")
             .replace(Regex("\\\\usepackage.*"), "")
+            .replace(Regex("\\\\newcommand.*"), "")
+            .replace(Regex("\\\\DeclareMathOperator.*"), "")
             .replace(Regex("\\\\begin\\{document\\}"), "")
             .replace(Regex("%.*"), "")
             .replace(Regex("\\s+"), " ")
@@ -480,9 +491,159 @@ $body
   journal = {McGraw-Hill},
   year = {1976}
 }
+
+@article{erdos1959,
+  author = {Paul Erd\H{o}s and Alfr\'ed R\'enyi},
+  title = {On Random Graphs I},
+  journal = {Publicationes Mathematicae Debrecen},
+  year = {1959}
+}
+
+@article{vaswani2017,
+  author = {Ashish Vaswani and Noam Shazeer and Niki Parmar},
+  title = {Attention Is All You Need},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year = {2017}
+}
+
+@book{dirac1930,
+  author = {Paul A. M. Dirac},
+  title = {The Principles of Quantum Mechanics},
+  journal = {Oxford University Press},
+  year = {1930}
+}
 """.trimIndent()
 
     fun builtInTemplates(): List<LatexTemplate> = listOf(
+        LatexTemplate(
+            id = "stress_test",
+            name = "Vellum Stress Test & Showcase",
+            subtitle = "Full engine benchmark: nested proofs, macros, TikZ, chem, matrices, tables & BibTeX",
+            category = "Stress Test",
+            isProject = true,
+            bibTex = defaultBibTemplate(),
+            mainTex = tex("""
+\documentclass[11pt,a4paper]{article}
+\usepackage{amsmath,amssymb,amsthm,booktabs,tikz,mhchem,tcolorbox}
+
+\newcommand{\Hilb}{\mathcal{H}}
+\newcommand{\ip}[2]{\left\langle #1, #2 \right\rangle}
+\DeclareMathOperator{\Spec}{Spec}
+\DeclareMathOperator*{\esssup}{ess\,sup}
+
+\title{Vellum Full-Stack Engine Stress Test: Analysis, Geometry, Physics \& Computation}
+\author{Vellum Verification Suite \quad --- \quad Erd\H{o}s, Schr\"odinger \& Poincar\'e Benchmark}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This comprehensive benchmark verifies every offline subsystem simultaneously: custom preamble macros (\texttt{\textbackslash Hilb}, \texttt{\textbackslash ip}, \texttt{\textbackslash Spec}), per-line \texttt{align} numbering with \texttt{\textbackslash nonumber}, nested environments inside proofs, \texttt{tcolorbox} callouts, multi-column \texttt{booktabs} tables, Bezier \& math-labeled TikZ vector graphics, \texttt{mhchem} chemistry, syntax-highlighted algorithms, footnotes, and multi-entry BibTeX citations \cite{knuth1984,erdos1959,vaswani2017}.
+\end{abstract}
+
+\tableofcontents
+
+\section{Functional Analysis \& Numbered Alignments}
+\label{sec:analysis}
+Let §T : \Hilb \to \Hilb§ be a bounded self-adjoint linear operator on a separable Hilbert space §\Hilb§.\footnote{All rendering, macro expansion, cross-referencing, and vector PDF compilation run 100\% offline on-device.} Its resolvent and spectral radius satisfy:
+\begin{align}
+  R_\lambda(T) &= (T - \lambda I)^{-1}, \qquad \lambda \in \C \setminus \Spec(T) \label{eq:resolvent} \\
+  \ip{T x}{y} &= \ip{x}{T y}, \qquad \forall x, y \in \Hilb \nonumber \\
+  r(T) &= \lim_{n \to \infty} \|T^n\|^{1/n} = \sup_{\lambda \in \Spec(T)} |\lambda|. \label{eq:spectral}
+\end{align}
+
+Cross-reference verification: Equation \eqref{eq:resolvent} defines the resolvent, while \eqref{eq:spectral} gives Gelfand's spectral radius formula.
+
+\begin{tcolorbox}[title=Key Design Invariant]
+Display math blocks never clip tall integrals or stacked limits vertically, and scroll horizontally when ultra-wide:
+\[
+  \esssup_{x \in \Omega} \left| \int_{-\infty}^{\infty} \frac{e^{-i\omega x} \, \widehat{f}(\omega)}{\sqrt{2\pi}\,(1 + \omega^2)^{s/2}} \dd \omega \right| \le C_s \left( \sum_{k=0}^{\infty} \frac{\|D^k f\|_{L^2(\Omega)}^2}{(k!)^2} \right)^{1/2}.
+\]
+\end{tcolorbox}
+
+\section{Nested Theorems, Proofs, Lists \& Block Matrices}
+\begin{theorem}[Schur Complement Determinant Identity]
+\label{thm:schur}
+For any partitioned block matrix with invertible §A \in \C^{m \times m}§,
+\[
+  \det \begin{pmatrix} A & B \\ C & D \end{pmatrix} = \det(A)\,\det\bigl(D - C A^{-1} B\bigr).
+\]
+\end{theorem}
+
+\begin{proof}
+Consider the block lower-upper factorization in two explicit steps:
+\begin{itemize}
+  \item First, factor out the leading principal block §A§:
+  \begin{enumerate}
+    \item Left factor: §L = \begin{bmatrix} I_m & 0 \\ C A^{-1} & I_n \end{bmatrix}§ with §\det(L) = 1§.
+    \item Right factor: §U = \begin{bmatrix} A & B \\ 0 & D - C A^{-1} B \end{bmatrix}§.
+  \end{enumerate}
+  \item Taking determinants yields the multiplicative identity:
+  \begin{align*}
+    \det(M) &= \det(L)\det(U) = 1 \cdot \det(A)\det(D - CA^{-1}B).
+  \end{align*}
+\end{itemize}
+This completes the verification of Theorem \ref{thm:schur}.
+\end{proof}
+
+\section{TikZ Vector Geometry with Bezier Curves \& Math Labels}
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+  \draw (0,0) grid (5,3);
+  \draw[->] (-0.2,0) -- (5.4,0);
+  \draw[->] (0,-0.2) -- (0,3.4);
+  \filldraw[blue, fill=blue!18, thick] (1.6,1.5) ellipse (1.1 and 0.75);
+  \draw[red, very thick, ->] (0.5,0.4) .. controls (2.0,3.0) and (3.5,0.2) .. (4.8,2.6);
+  \node[draw] at (1.6,1.5) {$\Omega$};
+  \node[above] at (4.8,2.6) {$\gamma(t)$};
+  \node[right] at (5.4,0) {$x$};
+  \node[above] at (0,3.4) {$y$};
+\end{tikzpicture}
+\caption{Offline TikZ-to-SVG compilation with grid, shaded ellipse, cubic Bezier arrow, and KaTeX math nodes.}
+\label{fig:tikz}
+\end{figure}
+
+\section{Chemistry, Tables \& Algorithms}
+Chemical equilibrium via \texttt{mhchem}:
+\[
+  \ce{2MnO4- + 5H2O2 + 6H+ -> 2Mn^{2+} + 5O2 ^ + 8H2O}
+\]
+Acid dissociation equilibrium: §\ce{CH3COOH + H2O <=> CH3COO- + H3O+}§ with §\text{p}K_a \approx 4.76§.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{l|ccc}
+\toprule
+\multicolumn{4}{c}{\textbf{Offline Solver Benchmark Summary}} \\
+\midrule
+Algorithm & Complexity & Precision & Reference \\
+\midrule
+Conjugate Gradient & §\mathcal{O}(k\, \text{nnz})§ & §10^{-12}§ & \cite{rudin1976} \\
+Scaled Attention & §\mathcal{O}(n^2 d)§ & FP16 / BF16 & \cite{vaswani2017} \\
+Erd\H{o}s--R\'enyi Sim & §\mathcal{O}(n + m)§ & Exact & \cite{erdos1959} \\
+\bottomrule
+\end{tabular}
+\caption{Multi-column \texttt{booktabs} table with vertical rule, math spans, and citations.}
+\label{tab:bench}
+\end{table}
+
+\begin{lstlisting}
+def lanczos_step(A, v_prev, v_curr, beta_prev):
+    # Symmetric tridiagonal Krylov iteration
+    w = A @ v_curr - beta_prev * v_prev
+    alpha = float(v_curr.T @ w)
+    w = w - alpha * v_curr
+    beta = float((w.T @ w) ** 0.5)
+    return alpha, beta, (w / beta if beta > 1e-12 else w)
+\end{lstlisting}
+
+As shown in Figure \ref{fig:tikz} and Table \ref{tab:bench}, every subsystem compiles cleanly in milliseconds \cite{dirac1930}.
+
+\end{document}
+""")
+        ),
         LatexTemplate(
             id = "quick_note",
             name = "Quick Math Note",
@@ -577,13 +738,148 @@ Symplectic Leapfrog & §\mathcal{O}(h^2)§ & Energy Preserving \\
   \draw[->] (0,0) -- (4.5,0);
   \draw[->] (0,0) -- (0,3.2);
   \draw[blue, thick] (2.2,1.5) circle (1.0);
-  \node[right] at (4.5,0) {q};
-  \node[above] at (0,3.2) {p};
-  \node at (2.2,1.5) {H = E};
+  \node[right] at (4.5,0) {$q$};
+  \node[above] at (0,3.2) {$p$};
+  \node at (2.2,1.5) {$H = E$};
 \end{tikzpicture}
 
 As summarized in Table \ref{tab:integrators} and Theorem \ref{thm:el}, symplectic discretization preserves phase volume over long horizons.
 
+\end{document}
+""")
+        ),
+        LatexTemplate(
+            id = "quantum_mech",
+            name = "Quantum Mechanics & Dirac Notes",
+            subtitle = "Bra-ket notation, Pauli matrices, commutators & perturbation theory",
+            category = "Physics",
+            isProject = false,
+            mainTex = tex("""
+\documentclass[11pt,a4paper]{article}
+\usepackage{amsmath,amssymb,amsthm}
+\title{Dirac Formalism \& Spin-1/2 Dynamics}
+\author{Theoretical Physics Notes}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section{Time-Dependent Schr\"odinger Equation}
+A pure quantum state §\ket{\psi(t)} \in \H§ evolves unitarily under the self-adjoint Hamiltonian §\hat{H}§:
+\begin{equation}
+  \label{eq:schrodinger}
+  i\hbar \frac{\partial}{\partial t}\ket{\psi(t)} = \hat{H}\ket{\psi(t)}, \qquad \braket{\psi(t)}{\psi(t)} = 1.
+\end{equation}
+
+\section{Pauli Algebra \& Commutation Relations}
+The spin-§\tfrac{1}{2}§ generators §\hat{S}_k = \frac{\hbar}{2}\sigma_k§ use the Hermitian, traceless, involutory Pauli matrices:
+\[
+  \sigma_x = \begin{pmatrix} 0 & 1 \\ 1 & 0 \end{pmatrix}, \quad
+  \sigma_y = \begin{pmatrix} 0 & -i \\ i & 0 \end{pmatrix}, \quad
+  \sigma_z = \begin{pmatrix} 1 & 0 \\ 0 & -1 \end{pmatrix}.
+\]
+They satisfy the Lie algebra §[\sigma_a, \sigma_b] = 2i\varepsilon_{abc}\sigma_c§ and anti-commutator §\{\sigma_a, \sigma_b\} = 2\delta_{ab} I§.
+
+\begin{theorem}[Robertson--Schr\"odinger Uncertainty Relation]
+For any two Hermitian observables §\hat{A}, \hat{B}§ and normalized state §\ket{\psi}§:
+\[
+  \sigma_A^2 \sigma_B^2 \ge \left|\frac{1}{2i}\langle [\hat{A}, \hat{B}] \rangle\right|^2 + \left|\frac{1}{2}\langle \{\Delta\hat{A}, \Delta\hat{B}\} \rangle\right|^2.
+\]
+\end{theorem}
+
+\section{Second-Order Perturbation Theory}
+Under §\hat{H} = \hat{H}_0 + \lambda \hat{V}§, the non-degenerate energy shift of eigenstate §\ket{n^{(0)}}§ expands as:
+\begin{align}
+  E_n^{(1)} &= \bra{n^{(0)}} \hat{V} \ket{n^{(0)}} \\
+  E_n^{(2)} &= \sum_{m \ne n} \frac{\left|\bra{m^{(0)}} \hat{V} \ket{n^{(0)}}\right|^2}{E_n^{(0)} - E_m^{(0)}}.
+\end{align}
+\end{document}
+""")
+        ),
+        LatexTemplate(
+            id = "chemistry_lab",
+            name = "Chemistry & Thermodynamics Lab",
+            subtitle = "mhchem reactions, Gibbs free energy, kinetics & data table",
+            category = "Chemistry",
+            isProject = false,
+            mainTex = tex("""
+\documentclass[11pt,a4paper]{article}
+\usepackage{amsmath,booktabs,mhchem}
+\title{Thermodynamics \& Kinetics of Catalytic Equilibria}
+\author{Physical Chemistry Laboratory}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section{Reaction Equilibria}
+Consider the industrial ammonia synthesis and aqueous carbonate buffer system:
+\begin{align}
+  \ce{N2(g) + 3H2(g) &<=>[\text{Fe cat.}][450^\circ\text{C}] 2NH3(g)} & \Delta H^\circ &= -92.4\ \text{kJ mol}^{-1} \\
+  \ce{CO2(aq) + H2O(l) &<=> H2CO3(aq) <=> H+(aq) + HCO3-(aq)} \nonumber
+\end{align}
+
+\section{Gibbs Free Energy \& van 't Hoff Relation}
+The temperature dependence of the equilibrium constant §K_{\text{eq}}§ follows from §\Delta G^\circ = -RT\ln K_{\text{eq}} = \Delta H^\circ - T\Delta S^\circ§:
+\[
+  \frac{\mathrm{d}\ln K_{\text{eq}}}{\mathrm{d}T} = \frac{\Delta H^\circ}{R T^2}.
+\]
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lccc}
+\toprule
+Species & §\Delta_f H^\circ§ (kJ/mol) & §\Delta_f G^\circ§ (kJ/mol) & §S^\circ§ (J/mol·K) \\
+\midrule
+§\ce{H2O(l)}§ & §-285.8§ & §-237.1§ & §69.9§ \\
+§\ce{CO2(g)}§ & §-393.5§ & §-394.4§ & §213.8§ \\
+§\ce{NH3(g)}§ & §-45.9§ & §-16.4§ & §192.8§ \\
+\bottomrule
+\end{tabular}
+\caption{Standard thermodynamic properties at §298.15\ \text{K}§.}
+\end{table}
+\end{document}
+""")
+        ),
+        LatexTemplate(
+            id = "ml_transformers",
+            name = "Machine Learning & Attention Notes",
+            subtitle = "Transformers, KL divergence, ELBO derivation & pseudocode",
+            category = "Computer Science",
+            isProject = true,
+            bibTex = defaultBibTemplate(),
+            mainTex = tex("""
+\documentclass[11pt,a4paper]{article}
+\usepackage{amsmath,amssymb,tcolorbox}
+\title{Scaled Dot-Product Attention \& Variational Inference}
+\author{ML Research Notebook}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section{Multi-Head Self-Attention}
+Given queries §Q \in \R^{n \times d_k}§, keys §K \in \R^{n \times d_k}§, and values §V \in \R^{n \times d_v}§ \cite{vaswani2017}:
+\begin{equation}
+  \label{eq:attn}
+  \operatorname{Attention}(Q, K, V) = \operatorname{softmax}\!\left(\frac{Q K^\top}{\sqrt{d_k}}\right) V.
+\end{equation}
+
+\begin{tcolorbox}[title=Evidence Lower Bound (ELBO)]
+For any variational posterior §q_\phi(z \mid x)§, Jensen's inequality yields:
+\[
+  \log p_\theta(x) \ge \E_{q_\phi(z \mid x)}\bigl[\log p_\theta(x \mid z)\bigr] - D_{\mathrm{KL}}\bigl(q_\phi(z \mid x) \,\|\, p(z)\bigr).
+\]
+\end{tcolorbox}
+
+\section{Numerically Stable Softmax}
+\begin{lstlisting}
+def stable_softmax(logits):
+    # Subtract max per row to avoid float overflow
+    shifted = logits - logits.max(axis=-1, keepdims=True)
+    exps = np.exp(shifted)
+    return exps / exps.sum(axis=-1, keepdims=True)
+\end{lstlisting}
 \end{document}
 """)
         ),
@@ -629,7 +925,7 @@ Fully local compilation eliminates cloud latency while preserving publication ae
         LatexTemplate(
             id = "homework",
             name = "Problem Set & Proofs",
-            subtitle = "Structured exercises, theorems & solutions",
+            subtitle = "Structured exercises, theorems & nested proofs",
             category = "Study",
             isProject = false,
             mainTex = tex("""
@@ -691,6 +987,14 @@ On a parametric statistical manifold §\mathcal{M} = \{p_\theta : \theta \in \Th
   \item Invariant under smooth reparameterizations of §\theta§.
   \item Update rule: §\theta_{k+1} = \theta_k - \eta \, g(\theta_k)^{-1} \nabla \mathcal{L}(\theta_k)§.
 \end{itemize}
+\end{frame}
+
+\begin{frame}
+\frametitle{Cram\'er--Rao Lower Bound}
+For any unbiased estimator §\hat{\theta}§ of §\theta§, the covariance matrix is bounded below in the Loewner order:
+\[
+  \operatorname{Cov}_\theta(\hat{\theta}) \succeq g(\theta)^{-1}.
+\]
 \end{frame}
 
 \end{document}

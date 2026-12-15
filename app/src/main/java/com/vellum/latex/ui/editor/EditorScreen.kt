@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
@@ -52,6 +53,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,6 +80,7 @@ fun EditorScreen(
 
     var viewMode by remember { mutableStateOf(ViewMode.FOCUS) }
     var splitRatio by remember { mutableFloatStateOf(0.46f) }
+    var isDraggingSplit by remember { mutableStateOf(false) }
     var containerHeightPx by remember { mutableFloatStateOf(1200f) }
 
     var exportConfig by remember {
@@ -97,9 +100,15 @@ fun EditorScreen(
                 .associate { it.trigger to it.macroExpansion }
         }
     }
+    val docMacroMap by remember(content) {
+        derivedStateOf { LatexAnalyzer.extractDocumentMacros(content) }
+    }
+    val combinedLensMacros by remember(userMacroMap, docMacroMap) {
+        derivedStateOf { userMacroMap + docMacroMap }
+    }
 
     val editorController = remember(document.id, activeFile) { LatexEditorController() }
-    val previewController = remember { PreviewController() }
+    val previewController = remember(document.id) { PreviewController() }
 
     var diagnostics by remember { mutableStateOf<List<DiagnosticItem>>(emptyList()) }
     var outline by remember { mutableStateOf<List<OutlineNode>>(emptyList()) }
@@ -124,12 +133,13 @@ fun EditorScreen(
     var showNewFileDialog by remember { mutableStateOf(false) }
     var selectedEquationAction by remember { mutableStateOf<String?>(null) }
 
-    var compiledMainSource by remember { mutableStateOf(repository.readFile(document.id, "main.tex")) }
-    var bibContent by remember { mutableStateOf(repository.readBibContent(document.id)) }
-    var subTexMap by remember { mutableStateOf(repository.readAllSubTexFiles(document.id)) }
+    var compiledMainSource by remember(document.id) { mutableStateOf(repository.readFile(document.id, "main.tex")) }
+    var bibContent by remember(document.id) { mutableStateOf(repository.readBibContent(document.id)) }
+    var subTexMap by remember(document.id) { mutableStateOf(repository.readAllSubTexFiles(document.id)) }
 
+    // Atomic debounced autosave (300ms) + Live Analysis
     LaunchedEffect(content, activeFile) {
-        delay(350L)
+        delay(300L)
         withContext(Dispatchers.IO) {
             repository.writeFile(docMeta.id, activeFile, content)
             compiledMainSource = if (activeFile == "main.tex") content else repository.readFile(docMeta.id, "main.tex")
@@ -194,17 +204,19 @@ fun EditorScreen(
         }
     }
 
+    // Properly union navigationBars and ime insets: NEVER overlaps Android 3-button / gesture nav bar AND sits flush above keyboard!
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(palette.canvas)
             .statusBarsPadding()
-            .imePadding()
+            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
     ) {
+        // Minimal Apple-Grade Top Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp)
+                .height(52.dp)
                 .background(palette.surface)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -247,6 +259,7 @@ fun EditorScreen(
                 }
             }
 
+            // Spatial View Mode Pill (Focus / Split / Proof)
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
@@ -360,76 +373,120 @@ fun EditorScreen(
             )
         }
 
+        // Unified Main Workspace: Single persistent LatexPreviewPane shared cleanly between SPLIT and PROOF (ZERO blank-screen race!)
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .onSizeChanged { containerHeightPx = it.height.toFloat().coerceAtLeast(300f) }
         ) {
-            when (viewMode) {
-                ViewMode.FOCUS -> {
-                    Box(Modifier.fillMaxSize()) {
-                        LatexCodeEditorPane(
-                            text = content,
-                            controller = editorController,
-                            fontChoice = editorFont,
-                            showLineNumbers = showLineNumbers,
-                            diagnostics = diagnostics,
-                            onTextAndCursorChanged = { t, c ->
-                                content = t
-                                cursorPos = c
-                            },
-                            onShortcutTriggered = { handleShortcut(it) },
-                            modifier = Modifier.fillMaxSize()
-                        )
+            if (viewMode == ViewMode.FOCUS) {
+                Box(Modifier.fillMaxSize()) {
+                    LatexCodeEditorPane(
+                        text = content,
+                        controller = editorController,
+                        fontChoice = editorFont,
+                        showLineNumbers = showLineNumbers,
+                        diagnostics = diagnostics,
+                        onTextAndCursorChanged = { t, c ->
+                            content = t
+                            cursorPos = c
+                        },
+                        onShortcutTriggered = { handleShortcut(it) },
+                        modifier = Modifier.fillMaxSize()
+                    )
 
-                        LiveMathLensOverlay(
-                            activeMath = activeMath,
-                            userMacros = userMacroMap,
-                            modifier = Modifier.align(Alignment.TopCenter)
-                        )
-                    }
+                    LiveMathLensOverlay(
+                        activeMath = activeMath,
+                        macros = combinedLensMacros,
+                        modifier = Modifier.align(Alignment.TopCenter)
+                    )
                 }
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    // Persistent Live Preview Pane (expands smoothly between SPLIT and full PROOF without reloading WebView)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(if (viewMode == ViewMode.PROOF) 1f else splitRatio.coerceIn(0.25f, 0.75f))
+                    ) {
+                        LatexPreviewPane(
+                            controller = previewController,
+                            source = compiledMainSource,
+                            bibContent = bibContent,
+                            projectFiles = subTexMap,
+                            docId = docMeta.id,
+                            userMacros = userMacroMap,
+                            config = exportConfig,
+                            modifier = Modifier.fillMaxSize(),
+                            onTapLine = { line ->
+                                VellumHaptics.tick(view)
+                                if (viewMode == ViewMode.PROOF) viewMode = ViewMode.FOCUS
+                                editorController.jumpToLine(line)
+                            },
+                            onEquationLongPress = { tex ->
+                                VellumHaptics.confirm(view)
+                                selectedEquationAction = tex
+                            },
+                            onEquationSvgReady = { svg, _ ->
+                                onSaveEquationSvg(svg, "${docMeta.title}_equation.svg")
+                            }
+                        )
 
-                ViewMode.SPLIT -> {
-                    Column(Modifier.fillMaxSize()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(splitRatio.coerceIn(0.25f, 0.75f))
-                        ) {
-                            LatexPreviewPane(
-                                controller = previewController,
-                                source = compiledMainSource,
-                                bibContent = bibContent,
-                                projectFiles = subTexMap,
-                                docId = docMeta.id,
-                                userMacros = userMacroMap,
-                                config = exportConfig,
-                                modifier = Modifier.fillMaxSize(),
-                                onTapLine = { line ->
-                                    VellumHaptics.tick(view)
-                                    editorController.jumpToLine(line)
-                                },
-                                onEquationLongPress = { tex ->
-                                    VellumHaptics.confirm(view)
-                                    selectedEquationAction = tex
-                                },
-                                onEquationSvgReady = { svg, _ ->
-                                    onSaveEquationSvg(svg, "${docMeta.title}_equation.svg")
+                        if (viewMode == ViewMode.PROOF) {
+                            // Floating Paper Theme Switcher Pill (Safely lifted above nav bar by parent windowInsetsPadding!)
+                            Row(
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = 14.dp)
+                                    .shadow(8.dp, RoundedCornerShape(24.dp), spotColor = palette.inkPrimary.copy(alpha = 0.16f))
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(palette.surfaceTranslucent)
+                                    .border(0.5.dp, palette.hairline, RoundedCornerShape(24.dp))
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                listOf(
+                                    PaperTheme.WHITE to "White",
+                                    PaperTheme.IVORY to "Ivory",
+                                    PaperTheme.DARK to "Night"
+                                ).forEach { (theme, lbl) ->
+                                    val active = exportConfig.paperTheme == theme
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(20.dp))
+                                            .background(if (active) palette.accent else Color.Transparent)
+                                            .clickable {
+                                                VellumHaptics.tap(view)
+                                                exportConfig = exportConfig.copy(paperTheme = theme)
+                                            }
+                                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    ) {
+                                        Text(
+                                            lbl,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (active) Color.White else palette.inkPrimary
+                                        )
+                                    }
                                 }
-                            )
+                            }
                         }
+                    }
 
+                    if (viewMode == ViewMode.SPLIT) {
+                        // Elastic Drag Handle with Magnetic Snap Detents (35% / 50% / 65%)
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(22.dp)
+                                .height(24.dp)
                                 .background(palette.surface)
                                 .border(0.5.dp, palette.hairline)
                                 .pointerInput(Unit) {
                                     detectVerticalDragGestures(
+                                        onDragStart = { isDraggingSplit = true },
+                                        onDragCancel = { isDraggingSplit = false },
                                         onDragEnd = {
+                                            isDraggingSplit = false
                                             val detents = listOf(0.35f, 0.50f, 0.65f)
                                             val nearest = detents.minByOrNull { abs(it - splitRatio) }
                                             if (nearest != null && abs(nearest - splitRatio) < 0.06f) {
@@ -445,13 +502,21 @@ fun EditorScreen(
                                 },
                             contentAlignment = Alignment.Center
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .width(38.dp)
-                                    .height(4.dp)
-                                    .clip(RoundedCornerShape(50))
-                                    .background(palette.inkTertiary.copy(alpha = 0.5f))
-                            )
+                            if (isDraggingSplit) {
+                                Text(
+                                    text = "${(splitRatio * 100f).roundToInt()}%",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.accent
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .width(40.dp)
+                                        .height(4.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(palette.inkTertiary.copy(alpha = 0.55f))
+                                )
+                            }
                         }
 
                         Box(
@@ -472,63 +537,6 @@ fun EditorScreen(
                                 onShortcutTriggered = { handleShortcut(it) },
                                 modifier = Modifier.fillMaxSize()
                             )
-                        }
-                    }
-                }
-
-                ViewMode.PROOF -> {
-                    Box(Modifier.fillMaxSize()) {
-                        LatexPreviewPane(
-                            controller = previewController,
-                            source = compiledMainSource,
-                            bibContent = bibContent,
-                            projectFiles = subTexMap,
-                            docId = docMeta.id,
-                            userMacros = userMacroMap,
-                            config = exportConfig,
-                            modifier = Modifier.fillMaxSize(),
-                            onTapLine = { line ->
-                                viewMode = ViewMode.FOCUS
-                                editorController.jumpToLine(line)
-                            },
-                            onEquationLongPress = { tex ->
-                                VellumHaptics.confirm(view)
-                                selectedEquationAction = tex
-                            },
-                            onEquationSvgReady = { svg, _ ->
-                                onSaveEquationSvg(svg, "${docMeta.title}_equation.svg")
-                            }
-                        )
-
-                        Row(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = 18.dp)
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(palette.surfaceTranslucent)
-                                .border(0.5.dp, palette.hairline, RoundedCornerShape(24.dp))
-                                .padding(4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            listOf(
-                                PaperTheme.WHITE to "White",
-                                PaperTheme.IVORY to "Ivory",
-                                PaperTheme.DARK to "Night"
-                            ).forEach { (theme, lbl) ->
-                                val active = exportConfig.paperTheme == theme
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .background(if (active) palette.accent else Color.Transparent)
-                                        .clickable {
-                                            VellumHaptics.tap(view)
-                                            exportConfig = exportConfig.copy(paperTheme = theme)
-                                        }
-                                        .padding(horizontal = 14.dp, vertical = 7.dp)
-                                ) {
-                                    Text(lbl, style = MaterialTheme.typography.labelMedium, color = if (active) Color.White else palette.inkPrimary)
-                                }
-                            }
                         }
                     }
                 }
@@ -592,7 +600,7 @@ fun EditorScreen(
 
     if (showOutlineSheet) {
         ModalBottomSheet(onDismissRequest = { showOutlineSheet = false }, containerColor = palette.surface) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp).padding(bottom = 28.dp)) {
+            Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 8.dp).padding(bottom = 24.dp)) {
                 Text("Document Outline", style = MaterialTheme.typography.headlineSmall, color = palette.inkPrimary)
                 Spacer(Modifier.height(10.dp))
                 if (outline.isEmpty()) {
@@ -632,7 +640,7 @@ fun EditorScreen(
 
     if (showDiagnosticsSheet) {
         ModalBottomSheet(onDismissRequest = { showDiagnosticsSheet = false }, containerColor = palette.surface) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 28.dp)) {
+            Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp).padding(bottom = 24.dp)) {
                 Text("Diagnostics & Quick Fixes", style = MaterialTheme.typography.headlineSmall, color = palette.inkPrimary)
                 Spacer(Modifier.height(10.dp))
                 if (diagnostics.isEmpty()) {
@@ -714,7 +722,7 @@ fun EditorScreen(
 
     if (showMoreSheet) {
         ModalBottomSheet(onDismissRequest = { showMoreSheet = false }, containerColor = palette.surface) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 30.dp)) {
+            Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp).padding(bottom = 26.dp)) {
                 Text("Document Tools", style = MaterialTheme.typography.headlineSmall, color = palette.inkPrimary)
                 Spacer(Modifier.height(12.dp))
 
@@ -818,7 +826,7 @@ fun EditorScreen(
 
     selectedEquationAction?.let { eqLatex ->
         ModalBottomSheet(onDismissRequest = { selectedEquationAction = null }, containerColor = palette.surface) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 28.dp)) {
+            Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp).padding(bottom = 24.dp)) {
                 Text("Equation Actions", style = MaterialTheme.typography.titleMedium, color = palette.inkPrimary)
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -1002,7 +1010,7 @@ private fun VersionHistorySheet(
     val fmt = remember { SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = palette.surface) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 28.dp)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp).padding(bottom = 24.dp)) {
             Text("Version Timeline", style = MaterialTheme.typography.headlineSmall, color = palette.inkPrimary)
             Spacer(Modifier.height(10.dp))
 
@@ -1107,7 +1115,7 @@ private fun SnippetsManagerSheet(
     var isMacro by remember { mutableStateOf(false) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = palette.surface) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 28.dp)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp).padding(bottom = 24.dp)) {
             Text("Macros & Snippets", style = MaterialTheme.typography.headlineSmall, color = palette.inkPrimary)
             Spacer(Modifier.height(10.dp))
 

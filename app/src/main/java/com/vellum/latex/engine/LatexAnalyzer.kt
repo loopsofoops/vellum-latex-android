@@ -1,7 +1,6 @@
 package com.vellum.latex.engine
 
 import com.vellum.latex.data.*
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -31,6 +30,7 @@ object LatexAnalyzer {
         Triple("\\begin{itemize}\n  \\item •\n\\end{itemize}", "\\begin{itemize}", "Bullet list"),
         Triple("\\begin{enumerate}\n  \\item •\n\\end{enumerate}", "\\begin{enumerate}", "Numbered list"),
         Triple("\\begin{theorem}[•]\n  •\n\\end{theorem}", "\\begin{theorem}", "Theorem block"),
+        Triple("\\begin{tcolorbox}[title=•]\n  •\n\\end{tcolorbox}", "\\begin{tcolorbox}", "Callout box"),
         Triple("\\begin{proof}\n  •\n\\end{proof}", "\\begin{proof}", "Proof with QED"),
         Triple("\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[width=0.8\\linewidth]{•}\n  \\caption{•}\n  \\label{fig:•}\n\\end{figure}", "\\begin{figure}", "Figure float"),
         Triple("\\begin{bmatrix}\n  • & • \\\\\n  • & •\n\\end{bmatrix}", "\\begin{bmatrix}", "Bracket matrix"),
@@ -50,6 +50,8 @@ object LatexAnalyzer {
         Triple("\\left( • \\right)", "\\left(", "Auto parentheses"),
         Triple("\\left[ • \\right]", "\\left[", "Auto brackets"),
         Triple("\\left\\{ • \\right\\}", "\\left\\{", "Auto braces"),
+        Triple("\\ket{•}", "\\ket", "Dirac ket"),
+        Triple("\\bra{•}", "\\bra", "Dirac bra"),
         Triple("\\label{•}", "\\label", "Reference label"),
         Triple("\\ref{•}", "\\ref", "Cross-reference"),
         Triple("\\eqref{•}", "\\eqref", "Equation reference"),
@@ -90,12 +92,46 @@ object LatexAnalyzer {
         Triple("\\cdot", "\\cdot", "·"),
         Triple("\\times", "\\times", "×"),
         Triple("\\pm", "\\pm", "±"),
+        Triple("\\nonumber", "\\nonumber", "Suppress eq #"),
         Triple("\\hline", "\\hline", "Table rule"),
         Triple("\\toprule", "\\toprule", "Booktabs top"),
         Triple("\\midrule", "\\midrule", "Booktabs mid"),
         Triple("\\bottomrule", "\\bottomrule", "Booktabs bottom"),
         Triple("\\item ", "\\item", "List item")
     )
+
+    fun extractDocumentMacros(text: String): Map<String, String> {
+        val macros = mutableMapOf<String, String>()
+        val preamble = if (text.contains("\\begin{document}")) text.substringBefore("\\begin{document}") else text.take(2500)
+        val ncRe = Regex("""\\(?:re|provide)?newcommand\*?\s*\{?(\\[a-zA-Z]+)\}?\s*(?:\[\s*\d+\s*\])?\s*\{""")
+        for (m in ncRe.findAll(preamble)) {
+            val openIdx = m.range.last
+            val bal = extractBalancedBraces(preamble, openIdx)
+            if (bal != null) macros[m.groupValues[1]] = bal
+        }
+        val dmoRe = Regex("""\\DeclareMathOperator(\*?)\s*\{(\\[a-zA-Z]+)\}\s*\{([^}]+)\}""")
+        for (m in dmoRe.findAll(preamble)) {
+            val op = if (m.groupValues[1] == "*") "\\operatorname*" else "\\operatorname"
+            macros[m.groupValues[2]] = "$op{${m.groupValues[3]}}"
+        }
+        return macros
+    }
+
+    private fun extractBalancedBraces(s: String, startIdx: Int): String? {
+        if (startIdx < 0 || startIdx >= s.length || s[startIdx] != '{') return null
+        var depth = 0
+        var i = startIdx
+        while (i < s.length) {
+            if (s[i] == '\\' && i + 1 < s.length) { i += 2; continue }
+            if (s[i] == '{') depth++
+            else if (s[i] == '}') {
+                depth--
+                if (depth == 0) return s.substring(startIdx + 1, i)
+            }
+            i++
+        }
+        return null
+    }
 
     fun extractActiveMathSpan(text: String, cursor: Int): ActiveMathSpan? {
         if (text.isEmpty() || cursor < 0 || cursor > text.length) return null
@@ -104,7 +140,7 @@ object LatexAnalyzer {
         for (m in envRe.findAll(text)) {
             if (cursor in m.range.first..(m.range.last + 1)) {
                 val envName = m.groupValues[1]
-                val inner = m.groupValues[2]
+                val inner = m.groupValues[2].replace(Regex("""\\label\{[^}]*\}"""), "").replace(Regex("""\\(?:nonumber|notag)\b"""), "")
                 val expr = if (envName == "equation") inner else "\\begin{${envName}*}\n$inner\n\\end{${envName}*}"
                 return ActiveMathSpan(expr, true, m.range.first, m.range.last + 1)
             }
@@ -154,8 +190,6 @@ object LatexAnalyzer {
         }
         return null
     }
-
-    fun isInsideMath(text: String, cursor: Int): Boolean = extractActiveMathSpan(text, cursor) != null
 
     fun findMatchingBrace(text: String, cursor: Int): Pair<Int, Int>? {
         if (text.isEmpty()) return null

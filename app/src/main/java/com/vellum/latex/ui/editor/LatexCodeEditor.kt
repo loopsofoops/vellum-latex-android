@@ -29,6 +29,13 @@ import com.vellum.latex.ui.theme.VellumPalette
 import kotlin.math.max
 import kotlin.math.min
 
+// Tagged private span classes so restyling NEVER strips Android IME composing underlines
+private class VellumFgSpan(color: Int) : ForegroundColorSpan(color)
+private class VellumBgSpan(color: Int) : BackgroundColorSpan(color)
+private class VellumStyleSpan(style: Int) : StyleSpan(style)
+private class VellumSizeSpan(proportion: Float) : RelativeSizeSpan(proportion)
+private class VellumDiagUnderlineSpan : UnderlineSpan()
+
 class LatexEditorController {
     var editText: VellumNativeEditText? = null
     private val undoStack = ArrayDeque<Pair<String, Int>>()
@@ -176,7 +183,7 @@ class VellumNativeEditText(context: Context) : EditText(context) {
     init {
         gravity = Gravity.TOP or Gravity.START
         background = null
-        setLineSpacing(0f, 1.42f)
+        setLineSpacing(0f, 1.44f)
         textSize = 15.5f
         inputType = InputType.TYPE_CLASS_TEXT or
             InputType.TYPE_TEXT_FLAG_MULTI_LINE or
@@ -264,57 +271,58 @@ class VellumNativeEditText(context: Context) : EditText(context) {
         val str = sp.toString()
         if (str.isEmpty()) return
 
-        sp.getSpans(0, sp.length, ForegroundColorSpan::class.java).forEach { sp.removeSpan(it) }
-        sp.getSpans(0, sp.length, BackgroundColorSpan::class.java).forEach { sp.removeSpan(it) }
-        sp.getSpans(0, sp.length, StyleSpan::class.java).forEach { sp.removeSpan(it) }
-        sp.getSpans(0, sp.length, RelativeSizeSpan::class.java).forEach { sp.removeSpan(it) }
-        sp.getSpans(0, sp.length, UnderlineSpan::class.java).forEach { sp.removeSpan(it) }
+        sp.getSpans(0, sp.length, VellumFgSpan::class.java).forEach { sp.removeSpan(it) }
+        sp.getSpans(0, sp.length, VellumBgSpan::class.java).forEach { sp.removeSpan(it) }
+        sp.getSpans(0, sp.length, VellumStyleSpan::class.java).forEach { sp.removeSpan(it) }
+        sp.getSpans(0, sp.length, VellumSizeSpan::class.java).forEach { sp.removeSpan(it) }
+        sp.getSpans(0, sp.length, VellumDiagUnderlineSpan::class.java).forEach { sp.removeSpan(it) }
 
         val flags = Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
 
         val mathWash = pal.syntaxMathTint.toArgb()
         Regex("""(\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\]|\$[^$\n]+\$)""").findAll(str).forEach { m ->
-            sp.setSpan(BackgroundColorSpan(mathWash), m.range.first, m.range.last + 1, flags)
+            sp.setSpan(VellumBgSpan(mathWash), m.range.first, m.range.last + 1, flags)
         }
 
         val cmdColor = pal.syntaxCommand.toArgb()
         Regex("""\\[a-zA-Z]+\*?""").findAll(str).forEach { m ->
-            sp.setSpan(ForegroundColorSpan(cmdColor), m.range.first, m.range.last + 1, flags)
+            sp.setSpan(VellumFgSpan(cmdColor), m.range.first, m.range.last + 1, flags)
         }
 
+        // Only dim LaTeX structural braces and math delimiters (leave prose '&' readable!)
         val delimColor = pal.syntaxDelimiter.toArgb()
         for (i in str.indices) {
             val c = str[i]
-            if (c == '{' || c == '}' || c == '$' || c == '&') {
-                sp.setSpan(ForegroundColorSpan(delimColor), i, i + 1, flags)
+            if (c == '{' || c == '}' || c == '$') {
+                sp.setSpan(VellumFgSpan(delimColor), i, i + 1, flags)
             }
         }
 
         Regex("""\\(chapter|section|subsection)\*?\{([^}]+)\}""").findAll(str).forEach { m ->
             val scale = when (m.groupValues[1]) {
-                "chapter" -> 1.32f
-                "section" -> 1.22f
-                else -> 1.11f
+                "chapter" -> 1.30f
+                "section" -> 1.20f
+                else -> 1.10f
             }
             val titleGroup = m.groups[2]
             if (titleGroup != null) {
-                sp.setSpan(RelativeSizeSpan(scale), titleGroup.range.first, titleGroup.range.last + 1, flags)
-                sp.setSpan(StyleSpan(Typeface.BOLD), titleGroup.range.first, titleGroup.range.last + 1, flags)
+                sp.setSpan(VellumSizeSpan(scale), titleGroup.range.first, titleGroup.range.last + 1, flags)
+                sp.setSpan(VellumStyleSpan(Typeface.BOLD), titleGroup.range.first, titleGroup.range.last + 1, flags)
             }
         }
 
         if (!str.contains("\\begin{document}")) {
             Regex("""^(#{1,3})\s+(.+)$""", RegexOption.MULTILINE).findAll(str).forEach { m ->
-                val scale = if (m.groupValues[1].length == 1) 1.24f else 1.12f
-                sp.setSpan(RelativeSizeSpan(scale), m.range.first, m.range.last + 1, flags)
-                sp.setSpan(StyleSpan(Typeface.BOLD), m.range.first, m.range.last + 1, flags)
+                val scale = if (m.groupValues[1].length == 1) 1.22f else 1.11f
+                sp.setSpan(VellumSizeSpan(scale), m.range.first, m.range.last + 1, flags)
+                sp.setSpan(VellumStyleSpan(Typeface.BOLD), m.range.first, m.range.last + 1, flags)
             }
         }
 
         val comColor = pal.syntaxComment.toArgb()
         Regex("""(?<!\\)%.*$""", RegexOption.MULTILINE).findAll(str).forEach { m ->
-            sp.setSpan(ForegroundColorSpan(comColor), m.range.first, m.range.last + 1, flags)
-            sp.setSpan(StyleSpan(Typeface.ITALIC), m.range.first, m.range.last + 1, flags)
+            sp.setSpan(VellumFgSpan(comColor), m.range.first, m.range.last + 1, flags)
+            sp.setSpan(VellumStyleSpan(Typeface.ITALIC), m.range.first, m.range.last + 1, flags)
         }
 
         val warnColor = pal.warning.toArgb()
@@ -322,8 +330,8 @@ class VellumNativeEditText(context: Context) : EditText(context) {
             val s = d.startOffset.coerceIn(0, sp.length)
             val e = d.endOffset.coerceIn(s, sp.length)
             if (e > s) {
-                sp.setSpan(UnderlineSpan(), s, e, flags)
-                sp.setSpan(ForegroundColorSpan(warnColor), s, e, flags)
+                sp.setSpan(VellumDiagUnderlineSpan(), s, e, flags)
+                sp.setSpan(VellumFgSpan(warnColor), s, e, flags)
             }
         }
 
@@ -336,8 +344,8 @@ class VellumNativeEditText(context: Context) : EditText(context) {
         val pair = LatexAnalyzer.findMatchingBrace(sp.toString(), selectionStart.coerceAtLeast(0)) ?: return
         val bg = pal.syntaxBraceHighlight.toArgb()
         val f = Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
-        if (pair.first in 0 until sp.length) sp.setSpan(BackgroundColorSpan(bg), pair.first, pair.first + 1, f)
-        if (pair.second in 0 until sp.length) sp.setSpan(BackgroundColorSpan(bg), pair.second, pair.second + 1, f)
+        if (pair.first in 0 until sp.length) sp.setSpan(VellumBgSpan(bg), pair.first, pair.first + 1, f)
+        if (pair.second in 0 until sp.length) sp.setSpan(VellumBgSpan(bg), pair.second, pair.second + 1, f)
     }
 
     override fun onDraw(canvas: Canvas) {

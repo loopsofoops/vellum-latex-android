@@ -15,6 +15,10 @@ import android.webkit.WebViewClient
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.WebViewAssetLoader
@@ -25,6 +29,18 @@ class PreviewController {
     var webView: WebView? = null
     var isPageReady: Boolean = false
     private var pendingPayload: String? = null
+
+    fun attach(wv: WebView) {
+        webView = wv
+        isPageReady = false
+    }
+
+    fun detachIfOwned(wv: WebView?) {
+        if (wv != null && webView === wv) {
+            webView = null
+            isPageReady = false
+        }
+    }
 
     fun render(
         source: String,
@@ -51,30 +67,33 @@ class PreviewController {
             put("runningHeader", config.runningHeader)
         }
         val b64 = Base64.encodeToString(json.toString().toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
-        if (isPageReady) {
-            webView?.post { webView?.evaluateJavascript("window.vellumRender('$b64');", null) }
-        } else {
-            pendingPayload = b64
+        pendingPayload = b64
+        val wv = webView
+        if (isPageReady && wv != null) {
+            wv.post { wv.evaluateJavascript("window.vellumRender('$b64');", null) }
         }
     }
 
-    fun onPageLoaded() {
-        isPageReady = true
-        pendingPayload?.let { b64 ->
-            pendingPayload = null
-            webView?.post { webView?.evaluateJavascript("window.vellumRender('$b64');", null) }
+    fun onPageLoaded(wv: WebView?) {
+        if (wv != null && webView === wv) {
+            isPageReady = true
+            pendingPayload?.let { b64 ->
+                wv.post { wv.evaluateJavascript("window.vellumRender('$b64');", null) }
+            }
         }
     }
 
     fun syncToLine(line: Int) {
+        val wv = webView ?: return
         if (!isPageReady) return
-        webView?.post { webView?.evaluateJavascript("window.vellumSyncToLine($line);", null) }
+        wv.post { wv.evaluateJavascript("window.vellumSyncToLine($line);", null) }
     }
 
     fun requestEquationSvg(latex: String) {
+        val wv = webView ?: return
         if (!isPageReady) return
         val escaped = JSONObject.quote(latex)
-        webView?.post { webView?.evaluateJavascript("window.vellumExportEquationPng($escaped, 3);", null) }
+        wv.post { wv.evaluateJavascript("window.vellumExportEquationPng($escaped, 3);", null) }
     }
 }
 
@@ -137,11 +156,11 @@ fun createHardenedPreviewWebView(
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
-                controller.onPageLoaded()
+                controller.onPageLoaded(view)
             }
         }
 
-        controller.webView = this
+        controller.attach(this)
         loadUrl("https://appassets.androidplatform.net/assets/latex_engine/preview.html")
     }
 }
@@ -160,15 +179,18 @@ fun LatexPreviewPane(
     onEquationLongPress: (String) -> Unit = {},
     onEquationSvgReady: (String, String) -> Unit = { _, _ -> }
 ) {
-    LaunchedEffect(source, bibContent, projectFiles, docId, userMacros, config) {
+    var ownedWebView by remember { mutableStateOf<WebView?>(null) }
+
+    LaunchedEffect(source, bibContent, projectFiles, docId, userMacros, config, ownedWebView) {
         controller.render(source, bibContent, projectFiles, docId, userMacros, config)
     }
 
     DisposableEffect(Unit) {
         onDispose {
-            controller.webView?.destroy()
-            controller.webView = null
-            controller.isPageReady = false
+            val wv = ownedWebView
+            controller.detachIfOwned(wv)
+            wv?.destroy()
+            ownedWebView = null
         }
     }
 
@@ -181,7 +203,7 @@ fun LatexPreviewPane(
                 onTapLine = onTapLine,
                 onEquationLongPress = onEquationLongPress,
                 onEquationSvgReady = onEquationSvgReady
-            )
+            ).also { ownedWebView = it }
         }
     )
 }

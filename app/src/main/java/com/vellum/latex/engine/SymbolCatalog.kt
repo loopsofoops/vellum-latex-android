@@ -123,6 +123,8 @@ object SymbolCatalog {
         LatexSymbol("|·|", "\\left| • \\right|", "Absolute Value", "Delimiters", "absolute value modulus"),
         LatexSymbol("‖·‖", "\\left\\| • \\right\\|", "Norm", "Delimiters", "norm vector magnitude"),
         LatexSymbol("⟨·,·⟩", "\\left\\langle •, • \\right\\rangle", "Inner Product", "Delimiters", "inner dot bra ket angle"),
+        LatexSymbol("|ψ⟩", "\\ket{•}", "Dirac Ket", "Delimiters", "ket quantum dirac state"),
+        LatexSymbol("⟨ψ|", "\\bra{•}", "Dirac Bra", "Delimiters", "bra quantum dirac state"),
         LatexSymbol("⌊·⌋", "\\lfloor • \\rfloor", "Floor", "Delimiters", "floor round down"),
         LatexSymbol("⌈·⌉", "\\lceil • \\rceil", "Ceiling", "Delimiters", "ceil ceiling round up"),
 
