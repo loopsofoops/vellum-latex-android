@@ -137,7 +137,6 @@ fun EditorScreen(
     var bibContent by remember(document.id) { mutableStateOf(repository.readBibContent(document.id)) }
     var subTexMap by remember(document.id) { mutableStateOf(repository.readAllSubTexFiles(document.id)) }
 
-    // Atomic debounced autosave (300ms) + Live Analysis
     LaunchedEffect(content, activeFile) {
         delay(300L)
         withContext(Dispatchers.IO) {
@@ -204,7 +203,6 @@ fun EditorScreen(
         }
     }
 
-    // Properly union navigationBars and ime insets: NEVER overlaps Android 3-button / gesture nav bar AND sits flush above keyboard!
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -212,7 +210,6 @@ fun EditorScreen(
             .statusBarsPadding()
             .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
     ) {
-        // Minimal Apple-Grade Top Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -259,7 +256,6 @@ fun EditorScreen(
                 }
             }
 
-            // Spatial View Mode Pill (Focus / Split / Proof)
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
@@ -373,7 +369,6 @@ fun EditorScreen(
             )
         }
 
-        // Unified Main Workspace: Single persistent LatexPreviewPane shared cleanly between SPLIT and PROOF (ZERO blank-screen race!)
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -404,7 +399,6 @@ fun EditorScreen(
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {
-                    // Persistent Live Preview Pane (expands smoothly between SPLIT and full PROOF without reloading WebView)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -434,7 +428,6 @@ fun EditorScreen(
                         )
 
                         if (viewMode == ViewMode.PROOF) {
-                            // Floating Paper Theme Switcher Pill (Safely lifted above nav bar by parent windowInsetsPadding!)
                             Row(
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
@@ -474,7 +467,6 @@ fun EditorScreen(
                     }
 
                     if (viewMode == ViewMode.SPLIT) {
-                        // Elastic Drag Handle with Magnetic Snap Detents (35% / 50% / 65%)
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()

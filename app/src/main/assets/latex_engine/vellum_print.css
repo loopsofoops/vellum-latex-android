@@ -229,7 +229,6 @@ p.tex-para {
   background-color: rgba(0, 102, 204, 0.14);
 }
 
-/* Prevent vertical clipping on tall integrals/sums/matrices while preserving smooth horizontal scroll */
 .math-display-wrap {
   display: flex;
   align-items: center;

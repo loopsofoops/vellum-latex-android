@@ -29,7 +29,6 @@ import com.vellum.latex.ui.theme.VellumPalette
 import kotlin.math.max
 import kotlin.math.min
 
-// Tagged private span classes so restyling NEVER strips Android IME composing underlines
 private class VellumFgSpan(color: Int) : ForegroundColorSpan(color)
 private class VellumBgSpan(color: Int) : BackgroundColorSpan(color)
 private class VellumStyleSpan(style: Int) : StyleSpan(style)
@@ -289,7 +288,6 @@ class VellumNativeEditText(context: Context) : EditText(context) {
             sp.setSpan(VellumFgSpan(cmdColor), m.range.first, m.range.last + 1, flags)
         }
 
-        // Only dim LaTeX structural braces and math delimiters (leave prose '&' readable!)
         val delimColor = pal.syntaxDelimiter.toArgb()
         for (i in str.indices) {
             val c = str[i]

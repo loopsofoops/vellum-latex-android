@@ -80,7 +80,6 @@ class VellumRepository(private val context: Context) {
             updateDocumentMeta(dQuantum)
             prefs.edit().putBoolean("v2_stress_seeded", true).apply()
         } else if (!prefs.getBoolean("v2_stress_seeded", false)) {
-            // Add Master Stress Test cleanly on upgrade for existing users without touching their docs
             val stress = templates.first { it.id == "stress_test" }
             val dStress = createDocument(stress.name, stress.mainTex, isProject = true, bibContent = stress.bibTex, tags = listOf("Stress Test", "Showcase"))
             updateDocumentMeta(dStress.copy(isPinned = true))
@@ -596,10 +595,10 @@ This completes the verification of Theorem \ref{thm:schur}.
   \draw[->] (0,-0.2) -- (0,3.4);
   \filldraw[blue, fill=blue!18, thick] (1.6,1.5) ellipse (1.1 and 0.75);
   \draw[red, very thick, ->] (0.5,0.4) .. controls (2.0,3.0) and (3.5,0.2) .. (4.8,2.6);
-  \node[draw] at (1.6,1.5) {$\Omega$};
-  \node[above] at (4.8,2.6) {$\gamma(t)$};
-  \node[right] at (5.4,0) {$x$};
-  \node[above] at (0,3.4) {$y$};
+  \node[draw] at (1.6,1.5) {§\Omega§};
+  \node[above] at (4.8,2.6) {§\gamma(t)§};
+  \node[right] at (5.4,0) {§x§};
+  \node[above] at (0,3.4) {§y§};
 \end{tikzpicture}
 \caption{Offline TikZ-to-SVG compilation with grid, shaded ellipse, cubic Bezier arrow, and KaTeX math nodes.}
 \label{fig:tikz}
@@ -738,9 +737,9 @@ Symplectic Leapfrog & §\mathcal{O}(h^2)§ & Energy Preserving \\
   \draw[->] (0,0) -- (4.5,0);
   \draw[->] (0,0) -- (0,3.2);
   \draw[blue, thick] (2.2,1.5) circle (1.0);
-  \node[right] at (4.5,0) {$q$};
-  \node[above] at (0,3.2) {$p$};
-  \node at (2.2,1.5) {$H = E$};
+  \node[right] at (4.5,0) {§q§};
+  \node[above] at (0,3.2) {§p§};
+  \node at (2.2,1.5) {§H = E§};
 \end{tikzpicture}
 
 As summarized in Table \ref{tab:integrators} and Theorem \ref{thm:el}, symplectic discretization preserves phase volume over long horizons.
