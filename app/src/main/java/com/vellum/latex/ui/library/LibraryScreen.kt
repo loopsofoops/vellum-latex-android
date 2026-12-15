@@ -204,7 +204,7 @@ fun LibraryScreen(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = if (activeFilter == LibraryFilter.TRASH) "Deleted items stay recoverable for 30 days." else "Tap + New to begin writing in LaTeX or Stack Exchange mode.",
+                            text = if (activeFilter == LibraryFilter.TRASH) "Deleted items stay recoverable for 30 days." else "Tap + New to create a blank note or choose a template.",
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.inkTertiary
                         )
@@ -246,6 +246,7 @@ fun LibraryScreen(
     }
 
     if (showCreateSheet) {
+        val blanks = remember { repository.blankStarters() }
         val templates = remember { repository.builtInTemplates() }
         ModalBottomSheet(onDismissRequest = { showCreateSheet = false }, containerColor = palette.surface) {
             Column(
@@ -256,57 +257,58 @@ fun LibraryScreen(
                     .padding(bottom = 26.dp)
             ) {
                 Text("New Manuscript", style = MaterialTheme.typography.headlineSmall, color = palette.inkPrimary)
-                Spacer(Modifier.height(4.dp))
-                Text("Choose an offline template, domain example, or full engine stress test.", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
 
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.heightIn(max = 460.dp)
+                    modifier = Modifier.heightIn(max = 500.dp)
                 ) {
+                    item {
+                        Text(
+                            "START CLEAN",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.inkTertiary,
+                            modifier = Modifier.padding(vertical = 2.dp)
+                        )
+                    }
+                    items(blanks) { tpl ->
+                        TemplateOptionRow(tpl = tpl, highlight = true) {
+                            VellumHaptics.confirm(view)
+                            val created = repository.createDocument(
+                                title = tpl.name,
+                                initialContent = tpl.mainTex,
+                                isProject = tpl.isProject,
+                                bibContent = tpl.bibTex,
+                                tags = emptyList()
+                            )
+                            showCreateSheet = false
+                            refreshTick++
+                            onOpenDocument(created)
+                        }
+                    }
+
+                    item {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "TEMPLATES & EXAMPLES",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.inkTertiary,
+                            modifier = Modifier.padding(vertical = 2.dp)
+                        )
+                    }
                     items(templates) { tpl ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(palette.canvas)
-                                .border(0.5.dp, palette.hairline, RoundedCornerShape(12.dp))
-                                .clickable {
-                                    VellumHaptics.confirm(view)
-                                    val created = repository.createDocument(
-                                        title = tpl.name,
-                                        initialContent = tpl.mainTex,
-                                        isProject = tpl.isProject,
-                                        bibContent = tpl.bibTex,
-                                        tags = listOf(tpl.category)
-                                    )
-                                    showCreateSheet = false
-                                    refreshTick++
-                                    onOpenDocument(created)
-                                }
-                                .padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(tpl.name, style = MaterialTheme.typography.titleSmall, color = palette.inkPrimary)
-                                    if (tpl.isProject) {
-                                        Text(
-                                            "PROJECT",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = palette.accent,
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(5.dp))
-                                                .background(palette.accentSoft)
-                                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
-                                Spacer(Modifier.height(2.dp))
-                                Text(tpl.subtitle, style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
-                            }
-                            VIcon(if (tpl.isProject) "folder" else "doc", palette.inkTertiary, 18.dp)
+                        TemplateOptionRow(tpl = tpl, highlight = false) {
+                            VellumHaptics.confirm(view)
+                            val created = repository.createDocument(
+                                title = tpl.name,
+                                initialContent = tpl.mainTex,
+                                isProject = tpl.isProject,
+                                bibContent = tpl.bibTex,
+                                tags = listOf(tpl.category)
+                            )
+                            showCreateSheet = false
+                            refreshTick++
+                            onOpenDocument(created)
                         }
                     }
                 }
@@ -336,6 +338,46 @@ fun LibraryScreen(
                 TextButton(onClick = { renameTarget = null }) { Text("Cancel", color = palette.inkSecondary) }
             }
         )
+    }
+}
+
+@Composable
+private fun TemplateOptionRow(
+    tpl: LatexTemplate,
+    highlight: Boolean,
+    onClick: () -> Unit
+) {
+    val palette = LocalVellumPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (highlight) palette.accentSoft else palette.canvas)
+            .border(0.5.dp, if (highlight) palette.accent.copy(alpha = 0.25f) else palette.hairline, RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(tpl.name, style = MaterialTheme.typography.titleSmall, color = palette.inkPrimary)
+                if (tpl.isProject) {
+                    Text(
+                        "PROJECT",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.accent,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(palette.accentSoft)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(tpl.subtitle, style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
+        }
+        VIcon(if (tpl.isProject) "folder" else "doc", if (highlight) palette.accent else palette.inkTertiary, 18.dp)
     }
 }
 

@@ -100,13 +100,14 @@ object LatexAnalyzer {
         Triple("\\item ", "\\item", "List item")
     )
 
+    private val mathEnvs = listOf("equation", "equation*", "align", "align*", "gather", "gather*", "multline", "multline*")
+
     fun extractDocumentMacros(text: String): Map<String, String> {
         val macros = mutableMapOf<String, String>()
         val preamble = if (text.contains("\\begin{document}")) text.substringBefore("\\begin{document}") else text.take(2500)
         val ncRe = Regex("""\\(?:re|provide)?newcommand\*?\s*\{?(\\[a-zA-Z]+)\}?\s*(?:\[\s*\d+\s*\])?\s*\{""")
         for (m in ncRe.findAll(preamble)) {
-            val openIdx = m.range.last
-            val bal = extractBalancedBraces(preamble, openIdx)
+            val bal = extractBalancedBraces(preamble, m.range.last)
             if (bal != null) macros[m.groupValues[1]] = bal
         }
         val dmoRe = Regex("""\\DeclareMathOperator(\*?)\s*\{(\\[a-zA-Z]+)\}\s*\{([^}]+)\}""")
@@ -133,36 +134,69 @@ object LatexAnalyzer {
         return null
     }
 
+    /**
+     * 100% linear non-recursive O(N) math span extractor (zero regex recursion / zero StackOverflowError).
+     */
     fun extractActiveMathSpan(text: String, cursor: Int): ActiveMathSpan? {
         if (text.isEmpty() || cursor < 0 || cursor > text.length) return null
 
-        val envRe = Regex("""\\begin\{(equation|align|gather|multline)\*?\}([\s\S]*?)\\end\{\1\*?\}""")
-        for (m in envRe.findAll(text)) {
-            if (cursor in m.range.first..(m.range.last + 1)) {
-                val envName = m.groupValues[1]
-                val inner = m.groupValues[2].replace(Regex("""\\label\{[^}]*\}"""), "").replace(Regex("""\\(?:nonumber|notag)\b"""), "")
-                val expr = if (envName == "equation") inner else "\\begin{${envName}*}\n$inner\n\\end{${envName}*}"
-                return ActiveMathSpan(expr, true, m.range.first, m.range.last + 1)
+        // 1. Check display environments near cursor
+        for (env in mathEnvs) {
+            val openTag = "\\begin{$env}"
+            val closeTag = "\\end{$env}"
+            var searchPos = 0
+            while (searchPos < text.length) {
+                val start = text.indexOf(openTag, searchPos)
+                if (start == -1 || start > cursor) break
+                val end = text.indexOf(closeTag, start + openTag.length)
+                if (end == -1) break
+                val fullEnd = end + closeTag.length
+                if (cursor in start..fullEnd) {
+                    val inner = text.substring(start + openTag.length, end)
+                        .replace(Regex("""\\label\{[^}]*\}"""), "")
+                        .replace(Regex("""\\(?:nonumber|notag)\b"""), "")
+                    val base = env.removeSuffix("*")
+                    val expr = if (base == "equation") inner else "\\begin{${base}*}\n$inner\n\\end{${base}*}"
+                    return ActiveMathSpan(expr, true, start, fullEnd)
+                }
+                searchPos = fullEnd
             }
         }
 
-        val brRe = Regex("""\\\[([\s\S]*?)\\\]""")
-        for (m in brRe.findAll(text)) {
-            if (cursor in m.range.first..(m.range.last + 1)) {
-                return ActiveMathSpan(m.groupValues[1], true, m.range.first, m.range.last + 1)
+        // 2. Check \[ ... \]
+        run {
+            var pos = 0
+            while (pos < text.length) {
+                val s = text.indexOf("\\[", pos)
+                if (s == -1 || s > cursor) break
+                val e = text.indexOf("\\]", s + 2)
+                if (e == -1) break
+                if (cursor in s..(e + 2)) {
+                    return ActiveMathSpan(text.substring(s + 2, e), true, s, e + 2)
+                }
+                pos = e + 2
             }
         }
 
-        val ddRe = Regex("""\$\$([\s\S]*?)\$\$""")
-        for (m in ddRe.findAll(text)) {
-            if (cursor in m.range.first..(m.range.last + 1)) {
-                return ActiveMathSpan(m.groupValues[1], true, m.range.first, m.range.last + 1)
+        // 3. Check $$ ... $$
+        run {
+            var pos = 0
+            while (pos < text.length) {
+                val s = text.indexOf("$$", pos)
+                if (s == -1 || s > cursor) break
+                val e = text.indexOf("$$", s + 2)
+                if (e == -1) break
+                if (cursor in s..(e + 2)) {
+                    return ActiveMathSpan(text.substring(s + 2, e), true, s, e + 2)
+                }
+                pos = e + 2
             }
         }
 
+        // 4. Check inline $ ... $
         var i = 0
         val len = text.length
-        while (i < len) {
+        while (i < len && i <= cursor) {
             if (text[i] == '$' && (i == 0 || text[i - 1] != '\\')) {
                 if (i + 1 < len && text[i + 1] == '$') {
                     val end = text.indexOf("$$", i + 2)
@@ -193,13 +227,15 @@ object LatexAnalyzer {
 
     fun findMatchingBrace(text: String, cursor: Int): Pair<Int, Int>? {
         if (text.isEmpty()) return null
+        val safeCursor = cursor.coerceIn(0, text.length)
         val checkIdx = when {
-            cursor > 0 && (text[cursor - 1] == '{' || text[cursor - 1] == '}') -> cursor - 1
-            cursor < text.length && (text[cursor] == '{' || text[cursor] == '}') -> cursor
+            safeCursor > 0 && (text[safeCursor - 1] == '{' || text[safeCursor - 1] == '}') -> safeCursor - 1
+            safeCursor < text.length && (text[safeCursor] == '{' || text[safeCursor] == '}') -> safeCursor
             else -> {
                 var depth = 0
                 var openPos = -1
-                for (i in min(cursor - 1, text.length - 1) downTo 0) {
+                val limitBack = max(0, safeCursor - 4000)
+                for (i in min(safeCursor - 1, text.length - 1) downTo limitBack) {
                     if (i > 0 && text[i - 1] == '\\') continue
                     if (text[i] == '}') depth++
                     else if (text[i] == '{') {
@@ -209,7 +245,8 @@ object LatexAnalyzer {
                 }
                 if (openPos == -1) return null
                 var d2 = 0
-                for (j in openPos until text.length) {
+                val limitFwd = min(text.length, openPos + 4000)
+                for (j in openPos until limitFwd) {
                     if (j > 0 && text[j - 1] == '\\') continue
                     if (text[j] == '{') d2++
                     else if (text[j] == '}') {
@@ -222,7 +259,8 @@ object LatexAnalyzer {
         }
         if (text[checkIdx] == '{') {
             var depth = 0
-            for (j in checkIdx until text.length) {
+            val limitFwd = min(text.length, checkIdx + 4000)
+            for (j in checkIdx until limitFwd) {
                 if (j > 0 && text[j - 1] == '\\') continue
                 if (text[j] == '{') depth++
                 else if (text[j] == '}') {
@@ -232,7 +270,8 @@ object LatexAnalyzer {
             }
         } else if (text[checkIdx] == '}') {
             var depth = 0
-            for (j in checkIdx downTo 0) {
+            val limitBack = max(0, checkIdx - 4000)
+            for (j in checkIdx downTo limitBack) {
                 if (j > 0 && text[j - 1] == '\\') continue
                 if (text[j] == '}') depth++
                 else if (text[j] == '{') {
@@ -248,23 +287,27 @@ object LatexAnalyzer {
         val nodes = mutableListOf<OutlineNode>()
         val lines = text.split("\n")
         var offset = 0
-        val secRe = Regex("""\\(part|chapter|section|subsection|subsubsection)\*?\{([^}]+)\}""")
+        val secRe = Regex("""\\(part|chapter|section|subsection|subsubsection)\*?\{""")
         val mdRe = Regex("""^(#{1,3})\s+(.+)$""")
         val figRe = Regex("""\\caption\{([^}]+)\}""")
         val todoRe = Regex("""%\s*TODO:?\s*(.+)""", RegexOption.IGNORE_CASE)
+        val hasDoc = text.contains("\\begin{document}")
 
         for ((idx, line) in lines.withIndex()) {
             val lineNum = idx + 1
             secRe.find(line)?.let { m ->
-                val lvl = when (m.groupValues[1]) {
-                    "part", "chapter" -> 0
-                    "section" -> 1
-                    "subsection" -> 2
-                    else -> 3
+                val title = extractBalancedBraces(line, m.range.last)?.trim() ?: ""
+                if (title.isNotEmpty()) {
+                    val lvl = when (m.groupValues[1]) {
+                        "part", "chapter" -> 0
+                        "section" -> 1
+                        "subsection" -> 2
+                        else -> 3
+                    }
+                    nodes.add(OutlineNode(title, lvl, lineNum, offset, "section"))
                 }
-                nodes.add(OutlineNode(m.groupValues[2].trim(), lvl, lineNum, offset, "section"))
             }
-            if (!text.contains("\\begin{document}")) {
+            if (!hasDoc) {
                 mdRe.find(line)?.let { m ->
                     nodes.add(OutlineNode(m.groupValues[2].trim(), m.groupValues[1].length, lineNum, offset, "section"))
                 }
@@ -296,16 +339,24 @@ object LatexAnalyzer {
     fun parseBibEntries(bibText: String): List<BibEntry> {
         if (bibText.isBlank()) return emptyList()
         val res = mutableListOf<BibEntry>()
-        val entryRe = Regex("""@\w+\s*\{\s*([^,\s]+)\s*,([\s\S]*?)\n\s*\}""")
-        for (m in entryRe.findAll(bibText + "\n")) {
+        val headRe = Regex("""@\w+\s*\{\s*([^,\s]+)\s*,""")
+        var search = 0
+        while (search < bibText.length) {
+            val m = headRe.find(bibText, search) ?: break
             val key = m.groupValues[1].trim()
-            val body = m.groupValues[2]
-            fun field(name: String): String {
-                val fr = Regex("""$name\s*=\s*(?:\{([^}]*)\}|"([^"]*)"|(\d+))""", RegexOption.IGNORE_CASE)
-                val fm = fr.find(body) ?: return ""
-                return (fm.groupValues[1].ifEmpty { fm.groupValues[2].ifEmpty { fm.groupValues[3] } }).trim()
+            val openBrace = bibText.indexOf('{', m.range.first)
+            val block = extractBalancedBraces(bibText, openBrace)
+            if (block != null) {
+                fun field(name: String): String {
+                    val fr = Regex("""$name\s*=\s*(?:\{([^}]*)\}|"([^"]*)"|(\d+))""", RegexOption.IGNORE_CASE)
+                    val fm = fr.find(block) ?: return ""
+                    return (fm.groupValues[1].ifEmpty { fm.groupValues[2].ifEmpty { fm.groupValues[3] } }).trim()
+                }
+                res.add(BibEntry(key, field("author"), field("title"), field("year")))
+                search = openBrace + block.length + 2
+            } else {
+                search = m.range.last + 1
             }
-            res.add(BibEntry(key, field("author"), field("title"), field("year")))
         }
         return res
     }
@@ -355,7 +406,7 @@ object LatexAnalyzer {
             }
             i++
         }
-        while (braceStack.isNotEmpty()) {
+        while (braceStack.isNotEmpty() && issues.size < 25) {
             val pos = braceStack.removeLast()
             issues.add(
                 DiagnosticItem(
@@ -374,6 +425,7 @@ object LatexAnalyzer {
         val envStack = ArrayDeque<Triple<String, Int, Int>>()
         val envTokenRe = Regex("""\\(begin|end)\{([^}]+)\}""")
         for (m in envTokenRe.findAll(text)) {
+            if (issues.size >= 25) break
             val kind = m.groupValues[1]
             val name = m.groupValues[2]
             if (kind == "begin") {
@@ -407,7 +459,7 @@ object LatexAnalyzer {
                 }
             }
         }
-        while (envStack.isNotEmpty()) {
+        while (envStack.isNotEmpty() && issues.size < 25) {
             val top = envStack.removeLast()
             issues.add(
                 DiagnosticItem(
@@ -440,7 +492,7 @@ object LatexAnalyzer {
             }
             idx++
         }
-        if (dollarCount % 2 != 0) {
+        if (dollarCount % 2 != 0 && issues.size < 25) {
             issues.add(
                 DiagnosticItem(
                     line = lineOf(lastDollarPos),
@@ -502,13 +554,10 @@ object LatexAnalyzer {
         if (cmdMatch != null) {
             val typed = cmdMatch.groupValues[1]
             if (typed.length == 1) {
-                val inTabular = text.substring(max(0, cursor - 400), cursor).let {
-                    it.lastIndexOf("\\begin{tabular}") > it.lastIndexOf("\\end{tabular}")
-                }
-                val inList = text.substring(max(0, cursor - 300), cursor).let {
-                    max(it.lastIndexOf("\\begin{itemize}"), it.lastIndexOf("\\begin{enumerate}")) >
-                        max(it.lastIndexOf("\\end{itemize}"), it.lastIndexOf("\\end{enumerate}"))
-                }
+                val window = text.substring(max(0, cursor - 400), cursor)
+                val inTabular = window.lastIndexOf("\\begin{tabular}") > window.lastIndexOf("\\end{tabular}")
+                val inList = max(window.lastIndexOf("\\begin{itemize}"), window.lastIndexOf("\\begin{enumerate}")) >
+                    max(window.lastIndexOf("\\end{itemize}"), window.lastIndexOf("\\end{enumerate}"))
                 val priority = when {
                     inTabular -> listOf("\\hline", "\\toprule", "\\midrule", "\\bottomrule", "\\textbf", "\\frac")
                     inList -> listOf("\\item", "\\textbf", "\\textit", "\\emph", "\\frac", "\\begin{align}")
@@ -543,8 +592,32 @@ object LatexAnalyzer {
 
     fun computeMetrics(text: String): DocumentMetrics {
         val lines = if (text.isEmpty()) 0 else text.count { it == '\n' } + 1
-        val equations = Regex("""(\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\]|\\begin\{(equation|align|gather)\*?\}|\$[^$\n]+\$)""")
-            .findAll(text).count()
+        // Non-recursive linear equation count
+        var equations = 0
+        var i = 0
+        val len = text.length
+        while (i < len) {
+            if (text[i] == '\\' && i + 1 < len) {
+                if (text[i + 1] == '[') {
+                    val e = text.indexOf("\\]", i + 2)
+                    if (e != -1) { equations++; i = e + 2; continue }
+                } else if (text.startsWith("\\begin{equation", i) || text.startsWith("\\begin{align", i) || text.startsWith("\\begin{gather", i)) {
+                    equations++
+                }
+                i += 2
+                continue
+            }
+            if (text[i] == '$') {
+                if (i + 1 < len && text[i + 1] == '$') {
+                    val e = text.indexOf("$$", i + 2)
+                    if (e != -1) { equations++; i = e + 2; continue }
+                } else {
+                    val e = text.indexOf('$', i + 1)
+                    if (e != -1 && e - i < 400) { equations++; i = e + 1; continue }
+                }
+            }
+            i++
+        }
         val prose = text
             .replace(Regex("%.*"), "")
             .replace(Regex("""\\begin\{[^}]+\}|\\end\{[^}]+\}"""), " ")

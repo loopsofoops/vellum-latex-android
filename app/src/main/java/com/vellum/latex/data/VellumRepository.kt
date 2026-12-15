@@ -67,21 +67,18 @@ class VellumRepository(private val context: Context) {
             val stress = templates.first { it.id == "stress_test" }
             val quick = templates.first { it.id == "quick_note" }
             val paper = templates.first { it.id == "academic_paper" }
-            val quantum = templates.first { it.id == "quantum_mech" }
 
-            val dStress = createDocument(stress.name, stress.mainTex, isProject = true, bibContent = stress.bibTex, tags = listOf("Stress Test", "Showcase"))
-            val dQuick = createDocument("Spectral Calculus Notes", quick.mainTex, isProject = false, tags = listOf("Mathematics", "Quick Note"))
-            val dPaper = createDocument("Variational Methods Paper", paper.mainTex, isProject = true, bibContent = paper.bibTex, tags = listOf("Paper", "Physics"))
-            val dQuantum = createDocument(quantum.name, quantum.mainTex, isProject = false, tags = listOf("Physics"))
+            val dStress = createDocument(stress.name, stress.mainTex, isProject = true, bibContent = stress.bibTex, tags = listOf("Stress Test"))
+            val dQuick = createDocument("Spectral Calculus Notes", quick.mainTex, isProject = false, tags = listOf("Notes"))
+            val dPaper = createDocument("Variational Methods Paper", paper.mainTex, isProject = true, bibContent = paper.bibTex, tags = listOf("Paper"))
 
             updateDocumentMeta(dStress.copy(isPinned = true))
             updateDocumentMeta(dQuick.copy(isPinned = true))
             updateDocumentMeta(dPaper)
-            updateDocumentMeta(dQuantum)
             prefs.edit().putBoolean("v2_stress_seeded", true).apply()
         } else if (!prefs.getBoolean("v2_stress_seeded", false)) {
             val stress = templates.first { it.id == "stress_test" }
-            val dStress = createDocument(stress.name, stress.mainTex, isProject = true, bibContent = stress.bibTex, tags = listOf("Stress Test", "Showcase"))
+            val dStress = createDocument(stress.name, stress.mainTex, isProject = true, bibContent = stress.bibTex, tags = listOf("Stress Test"))
             updateDocumentMeta(dStress.copy(isPinned = true))
             prefs.edit().putBoolean("v2_stress_seeded", true).apply()
         }
@@ -181,8 +178,9 @@ class VellumRepository(private val context: Context) {
         val now = System.currentTimeMillis()
         val docDir = getDocDir(id)
         atomicWrite(File(docDir, "main.tex"), initialContent)
-        if (isProject || bibContent.isNotBlank()) {
-            atomicWrite(File(docDir, "references.bib"), bibContent.ifBlank { defaultBibTemplate() })
+        // Only create references.bib if explicitly provided (never forced on Blank Projects!)
+        if (bibContent.isNotBlank()) {
+            atomicWrite(File(docDir, "references.bib"), bibContent)
         }
         val doc = VellumDocument(
             id = id,
@@ -198,7 +196,9 @@ class VellumRepository(private val context: Context) {
         val all = loadAllDocuments().toMutableList()
         all.add(0, doc)
         saveIndex(all)
-        saveSnapshot(id, "Initial Version", "main.tex", initialContent)
+        if (initialContent.isNotBlank()) {
+            saveSnapshot(id, "Initial Version", "main.tex", initialContent)
+        }
         return doc
     }
 
@@ -270,6 +270,19 @@ class VellumRepository(private val context: Context) {
         return true
     }
 
+    fun deleteProjectSubFile(docId: String, fileName: String): Boolean {
+        if (fileName == "main.tex") return false
+        val target = File(getDocDir(docId), fileName)
+        val deleted = target.exists() && target.delete()
+        if (deleted) {
+            val all = loadAllDocuments().map {
+                if (it.id == docId) it.copy(activeFileName = "main.tex", updatedAt = System.currentTimeMillis()) else it
+            }
+            saveIndex(all)
+        }
+        return deleted
+    }
+
     fun readAllSubTexFiles(docId: String): Map<String, String> {
         val dir = getDocDir(docId)
         val map = mutableMapOf<String, String>()
@@ -309,10 +322,14 @@ class VellumRepository(private val context: Context) {
         }
         if (q.isEmpty()) return base
         return base.filter { doc ->
-            doc.title.lowercase().contains(q) ||
-                doc.tags.any { it.lowercase().contains(q) } ||
-                doc.previewSnippet.lowercase().contains(q) ||
-                readFile(doc.id, "main.tex").lowercase().contains(q)
+            try {
+                doc.title.lowercase().contains(q) ||
+                    doc.tags.any { it.lowercase().contains(q) } ||
+                    doc.previewSnippet.lowercase().contains(q) ||
+                    readFile(doc.id, "main.tex").lowercase().contains(q)
+            } catch (_: Exception) {
+                false
+            }
         }
     }
 
@@ -476,7 +493,7 @@ $body
         return cleaned.take(140)
     }
 
-    private fun defaultBibTemplate(): String = """
+    fun defaultBibTemplate(): String = """
 @article{knuth1984,
   author = {Donald E. Knuth},
   title = {Literate Programming},
@@ -513,6 +530,46 @@ $body
 }
 """.trimIndent()
 
+    fun blankStarters(): List<LatexTemplate> = listOf(
+        LatexTemplate(
+            id = "blank_note",
+            name = "Blank Note",
+            subtitle = "Completely empty — paste LaTeX or type Stack Exchange math immediately",
+            category = "Blank",
+            isProject = false,
+            mainTex = ""
+        ),
+        LatexTemplate(
+            id = "blank_latex",
+            name = "Blank LaTeX Document",
+            subtitle = "Minimal empty document skeleton with zero filler text",
+            category = "Blank",
+            isProject = false,
+            mainTex = """
+\documentclass[11pt,a4paper]{article}
+\usepackage{amsmath,amssymb,amsthm}
+\title{Untitled}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+
+
+\end{document}
+""".trimIndent()
+        ),
+        LatexTemplate(
+            id = "blank_project",
+            name = "Blank Project",
+            subtitle = "Empty multi-file folder — add sub-files or references.bib only if needed",
+            category = "Blank",
+            isProject = true,
+            mainTex = "",
+            bibTex = ""
+        )
+    )
+
     fun builtInTemplates(): List<LatexTemplate> = listOf(
         LatexTemplate(
             id = "stress_test",
@@ -538,7 +595,7 @@ $body
 \maketitle
 
 \begin{abstract}
-This comprehensive benchmark verifies every offline subsystem simultaneously: custom preamble macros (\texttt{\textbackslash Hilb}, \texttt{\textbackslash ip}, \texttt{\textbackslash Spec}), per-line \texttt{align} numbering with \texttt{\textbackslash nonumber}, nested environments inside proofs, \texttt{tcolorbox} callouts, multi-column \texttt{booktabs} tables, Bezier \& math-labeled TikZ vector graphics, \texttt{mhchem} chemistry, syntax-highlighted algorithms, footnotes, and multi-entry BibTeX citations \cite{knuth1984,erdos1959,vaswani2017}.
+This comprehensive benchmark verifies every offline subsystem simultaneously: custom preamble macros (\texttt{\Hilb}, \texttt{\ip}, \texttt{\Spec}), per-line \texttt{align} numbering with \texttt{\nonumber}, nested environments inside proofs, \texttt{tcolorbox} callouts, multi-column \texttt{booktabs} tables, Bezier \& math-labeled TikZ vector graphics, \texttt{mhchem} chemistry, syntax-highlighted algorithms, footnotes, and multi-entry BibTeX citations \cite{knuth1984,erdos1959,vaswani2017}.
 \end{abstract}
 
 \tableofcontents
@@ -646,7 +703,7 @@ As shown in Figure \ref{fig:tikz} and Table \ref{tab:bench}, every subsystem com
         LatexTemplate(
             id = "quick_note",
             name = "Quick Math Note",
-            subtitle = "Zero-boilerplate Stack Exchange mode",
+            subtitle = "Zero-boilerplate Stack Exchange example",
             category = "Notes",
             isProject = false,
             mainTex = tex("""
@@ -874,7 +931,6 @@ For any variational posterior §q_\phi(z \mid x)§, Jensen's inequality yields:
 \section{Numerically Stable Softmax}
 \begin{lstlisting}
 def stable_softmax(logits):
-    # Subtract max per row to avoid float overflow
     shifted = logits - logits.max(axis=-1, keepdims=True)
     exps = np.exp(shifted)
     return exps / exps.sum(axis=-1, keepdims=True)
@@ -912,7 +968,6 @@ Given a tokenized document buffer §D = (t_1, \dots, t_m)§, incremental diffing
 \section{Implementation}
 \begin{lstlisting}
 def step_grad(theta, grad, lr=1e-3):
-    # Momentum-free descent update
     return theta - lr * grad
 \end{lstlisting}
 
@@ -950,10 +1005,6 @@ For every scalar §t \in \R§, non-negativity of the norm implies
 \end{align*}
 Viewing the right-hand side as a non-negative quadratic in §t§, its discriminant must satisfy §\Delta = 4\langle u, v \rangle^2 - 4\|u\|^2 \|v\|^2 \le 0§.
 \end{proof}
-
-\begin{problem}[Chemical Equilibrium]
-Write the balanced Haber-Bosch synthesis reaction: §\ce{N2(g) + 3H2(g) <=> 2NH3(g)}§.
-\end{problem}
 \end{document}
 """)
         ),
@@ -988,14 +1039,6 @@ On a parametric statistical manifold §\mathcal{M} = \{p_\theta : \theta \in \Th
 \end{itemize}
 \end{frame}
 
-\begin{frame}
-\frametitle{Cram\'er--Rao Lower Bound}
-For any unbiased estimator §\hat{\theta}§ of §\theta§, the covariance matrix is bounded below in the Loewner order:
-\[
-  \operatorname{Cov}_\theta(\hat{\theta}) \succeq g(\theta)^{-1}.
-\]
-\end{frame}
-
 \end{document}
 """)
         ),
@@ -1020,14 +1063,8 @@ For any unbiased estimator §\hat{\theta}§ of §\theta§, the covariance matrix
   \item[Quantitative Researcher, Apex Quantitative (2020--2023)] Built stochastic volatility models and real-time risk engines in C++ and Python.
 \end{description}
 
-\section*{Education}
-\begin{itemize}
-  \item \textbf{M.S. in Applied Mathematics}, Stanford University (GPA: 3.96)
-  \item \textbf{B.S. in Computer Science}, University of California, Berkeley
-\end{itemize}
-
 \section*{Selected Skills}
-\texttt{LaTeX}, \texttt{Kotlin}, \texttt{C++20}, \texttt{Python}, \texttt{Convex Optimization}, \texttt{Numerical PDEs}.
+\texttt{LaTeX}, \texttt{Kotlin}, \texttt{C++20}, \texttt{Python}, \texttt{Convex Optimization}.
 \end{document}
 """)
         ),
@@ -1051,17 +1088,10 @@ For any unbiased estimator §\hat{\theta}§ of §\theta§, the covariance matrix
   \item §\dv{}{x}\ln|x| = \frac{1}{x}, \quad \dv{}{x}\arctan x = \frac{1}{1+x^2}§
 \end{itemize}
 
-\section*{Integrals}
-\begin{itemize}
-  \item §\int u \dd v = uv - \int v \dd u§
-  \item §\int \frac{\dd x}{x^2 + a^2} = \frac{1}{a}\arctan\!\left(\frac{x}{a}\right) + C§
-\end{itemize}
-
 \section*{Matrix Identities}
 \begin{itemize}
   \item §(AB)^\top = B^\top A^\top, \quad (AB)^{-1} = B^{-1}A^{-1}§
   \item §\det(e^A) = e^{\operatorname{tr}(A)}§
-  \item Sherman--Morrison: §(A + uv^\top)^{-1} = A^{-1} - \frac{A^{-1}uv^\top A^{-1}}{1 + v^\top A^{-1} u}§
 \end{itemize}
 \end{document}
 """)

@@ -100,9 +100,7 @@ fun EditorScreen(
                 .associate { it.trigger to it.macroExpansion }
         }
     }
-    val docMacroMap by remember(content) {
-        derivedStateOf { LatexAnalyzer.extractDocumentMacros(content) }
-    }
+    var docMacroMap by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val combinedLensMacros by remember(userMacroMap, docMacroMap) {
         derivedStateOf { userMacroMap + docMacroMap }
     }
@@ -131,12 +129,14 @@ fun EditorScreen(
     var showMoreSheet by remember { mutableStateOf(false) }
     var showSnippetsSheet by remember { mutableStateOf(false) }
     var showNewFileDialog by remember { mutableStateOf(false) }
+    var deleteFileConfirm by remember { mutableStateOf<String?>(null) }
     var selectedEquationAction by remember { mutableStateOf<String?>(null) }
 
     var compiledMainSource by remember(document.id) { mutableStateOf(repository.readFile(document.id, "main.tex")) }
     var bibContent by remember(document.id) { mutableStateOf(repository.readBibContent(document.id)) }
     var subTexMap by remember(document.id) { mutableStateOf(repository.readAllSubTexFiles(document.id)) }
 
+    // Atomic debounced autosave (300ms) + background analysis
     LaunchedEffect(content, activeFile) {
         delay(300L)
         withContext(Dispatchers.IO) {
@@ -151,7 +151,8 @@ fun EditorScreen(
             val lbls = LatexAnalyzer.extractLabels(content)
             val bibs = LatexAnalyzer.parseBibEntries(bibContent)
             val met = LatexAnalyzer.computeMetrics(content)
-            listOf(diag, outl, lbls, bibs, met)
+            val mac = LatexAnalyzer.extractDocumentMacros(content)
+            listOf(diag, outl, lbls, bibs, met, mac)
         }
         @Suppress("UNCHECKED_CAST")
         diagnostics = analyzed[0] as List<DiagnosticItem>
@@ -162,6 +163,8 @@ fun EditorScreen(
         @Suppress("UNCHECKED_CAST")
         bibEntries = analyzed[3] as List<BibEntry>
         metrics = analyzed[4] as DocumentMetrics
+        @Suppress("UNCHECKED_CAST")
+        docMacroMap = analyzed[5] as Map<String, String>
     }
 
     DisposableEffect(docMeta.id, activeFile) {
@@ -172,7 +175,9 @@ fun EditorScreen(
 
     LaunchedEffect(content, cursorPos, viewMode) {
         activeMath = if (viewMode == ViewMode.FOCUS && activeFile.endsWith(".tex")) {
-            LatexAnalyzer.extractActiveMathSpan(content, cursorPos)
+            withContext(Dispatchers.Default) {
+                LatexAnalyzer.extractActiveMathSpan(content, cursorPos)
+            }
         } else {
             null
         }
@@ -298,6 +303,7 @@ fun EditorScreen(
 
         HorizontalDivider(thickness = 0.5.dp, color = palette.hairline)
 
+        // Project File Strip: every non-main file (including references.bib) has a clean delete '×' control
         if (docMeta.isProject || projectFilesList.size > 1) {
             Row(
                 modifier = Modifier
@@ -310,7 +316,7 @@ fun EditorScreen(
             ) {
                 projectFilesList.forEach { fname ->
                     val selected = fname == activeFile
-                    Box(
+                    Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .background(if (selected) palette.accentSoft else palette.recessed)
@@ -321,7 +327,9 @@ fun EditorScreen(
                                     content = repository.readFile(docMeta.id, fname)
                                 }
                             }
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .padding(start = 10.dp, end = if (fname == "main.tex") 10.dp else 6.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
                             text = fname,
@@ -330,6 +338,20 @@ fun EditorScreen(
                             color = if (selected) palette.accent else palette.inkSecondary,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                         )
+                        if (fname != "main.tex") {
+                            Box(
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .clickable {
+                                        VellumHaptics.tap(view)
+                                        deleteFileConfirm = fname
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                VIcon("close", palette.inkTertiary, 11.dp)
+                            }
+                        }
                     }
                 }
                 Box(
@@ -337,7 +359,7 @@ fun EditorScreen(
                         .clip(RoundedCornerShape(8.dp))
                         .background(palette.recessed)
                         .clickable { showNewFileDialog = true }
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .padding(horizontal = 9.dp, vertical = 4.dp)
                 ) {
                     Text("+ File", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                 }
@@ -784,7 +806,7 @@ fun EditorScreen(
     }
 
     if (showNewFileDialog) {
-        var newName by remember { mutableStateOf("chapter1.tex") }
+        var newName by remember { mutableStateOf("references.bib") }
         AlertDialog(
             onDismissRequest = { showNewFileDialog = false },
             containerColor = palette.surface,
@@ -801,17 +823,44 @@ fun EditorScreen(
                 TextButton(onClick = {
                     val clean = newName.trim()
                     if (clean.isNotEmpty()) {
-                        repository.createProjectSubFile(docMeta.id, clean, if (clean.endsWith(".bib")) "@article{key2025,\n  author = {Author},\n  title = {Title},\n  year = {2025}\n}\n" else "% $clean\n")
+                        val initial = if (clean.endsWith(".bib")) repository.defaultBibTemplate() else ""
+                        repository.createProjectSubFile(docMeta.id, clean, initial)
                         projectFilesList = repository.listProjectFiles(docMeta.id)
                         docMeta = docMeta.copy(isProject = true)
                         activeFile = clean
                         content = repository.readFile(docMeta.id, clean)
+                        bibContent = repository.readBibContent(docMeta.id)
                     }
                     showNewFileDialog = false
                 }) { Text("Create", color = palette.accent) }
             },
             dismissButton = {
                 TextButton(onClick = { showNewFileDialog = false }) { Text("Cancel", color = palette.inkSecondary) }
+            }
+        )
+    }
+
+    deleteFileConfirm?.let { fname ->
+        AlertDialog(
+            onDismissRequest = { deleteFileConfirm = null },
+            containerColor = palette.surface,
+            title = { Text("Delete $fname?", color = palette.inkPrimary) },
+            text = { Text("This file will be permanently removed from this project.", color = palette.inkSecondary) },
+            confirmButton = {
+                TextButton(onClick = {
+                    repository.deleteProjectSubFile(docMeta.id, fname)
+                    projectFilesList = repository.listProjectFiles(docMeta.id)
+                    if (activeFile == fname) {
+                        activeFile = "main.tex"
+                        content = repository.readFile(docMeta.id, "main.tex")
+                    }
+                    bibContent = repository.readBibContent(docMeta.id)
+                    subTexMap = repository.readAllSubTexFiles(docMeta.id)
+                    deleteFileConfirm = null
+                }) { Text("Delete", color = palette.danger) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteFileConfirm = null }) { Text("Cancel", color = palette.inkSecondary) }
             }
         )
     }
