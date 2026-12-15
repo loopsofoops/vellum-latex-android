@@ -22,9 +22,9 @@ android {
     signingConfigs {
         create("release") {
             storeFile = file("release-key.jks")
-            storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "vellumrelease2025"
-            keyAlias = System.getenv("KEY_ALIAS") ?: "vellum"
-            keyPassword = System.getenv("KEY_PASSWORD") ?: "vellumrelease2025"
+            storePassword = System.getenv("KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() } ?: "vellumrelease2025"
+            keyAlias = System.getenv("KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "vellum"
+            keyPassword = System.getenv("KEY_PASSWORD")?.takeIf { it.isNotBlank() } ?: "vellumrelease2025"
         }
     }
 
