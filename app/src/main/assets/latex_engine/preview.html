@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=4.0, user-scalable=yes" />
+<link rel="stylesheet" href="katex/katex.min.css" />
+<link rel="stylesheet" href="vellum_print.css" />
+<script src="katex/katex.min.js"></script>
+<script src="katex/mhchem.min.js"></script>
+<script src="vellum_compiler.js"></script>
+<style id="dynamic-page-style"></style>
+</head>
+<body>
+<div id="paper-stage">
+  <article id="sheet-root" class="vellum-sheet"></article>
+</div>
+<script>
+(function () {
+  var stage = document.getElementById("paper-stage");
+  var sheet = document.getElementById("sheet-root");
+  var dynamicStyle = document.getElementById("dynamic-page-style");
+  var longPressTimer = null;
+
+  window.vellumRender = function (payloadB64) {
+    try {
+      var jsonStr = decodeURIComponent(escape(atob(payloadB64)));
+      var data = JSON.parse(jsonStr);
+
+      document.body.className = "";
+      if (data.paperTheme === "IVORY") document.body.classList.add("theme-ivory");
+      else if (data.paperTheme === "DARK") document.body.classList.add("theme-dark");
+
+      if (data.fontFamily === "SANS") document.body.classList.add("font-sans");
+      else if (data.fontFamily === "STIX") document.body.classList.add("font-stix");
+      else if (data.fontFamily === "LIBERTINUS") document.body.classList.add("font-libertinus");
+
+      var ptSize = data.fontSizePt || 11;
+      var marginMm = data.marginMm || 22;
+      var pageSizeCss = data.paperSize === "LETTER" ? "letter" :
+                        data.paperSize === "A5" ? "A5" :
+                        data.paperSize === "SLIDE_16_9" ? "16in 9in" : "A4";
+      dynamicStyle.textContent =
+        ":root { --base-size: " + ptSize + "pt; --page-padding-v: " + Math.round(marginMm * 1.4) + "px; --page-padding-h: " + Math.round(marginMm * 1.3) + "px; }\n" +
+        "@page { size: " + pageSizeCss + "; margin: " + marginMm + "mm; }";
+
+      var result = window.VellumCompiler.compile(data.source || "", {
+        bibContent: data.bibContent || "",
+        projectFiles: data.projectFiles || {},
+        projectBaseUrl: data.projectBaseUrl || "",
+        userMacros: data.userMacros || {},
+        columns: data.columns || 0,
+        bibStyle: data.bibStyle || "ieee",
+        paperSize: data.paperSize || "A4"
+      });
+
+      if (result.isSlideMode) {
+        stage.innerHTML = result.html;
+        var slides = stage.querySelectorAll(".vellum-slide");
+        slides.forEach(function (s, idx) {
+          var badge = document.createElement("div");
+          badge.className = "slide-num";
+          badge.textContent = (idx + 1) + " / " + slides.length;
+          s.appendChild(badge);
+        });
+      } else {
+        if (!document.getElementById("sheet-root")) {
+          stage.innerHTML = '<article id="sheet-root" class="vellum-sheet"></article>';
+          sheet = document.getElementById("sheet-root");
+        }
+        sheet.className = "vellum-sheet" + (result.twoColumn ? " two-column" : "");
+        var headerHtml = data.runningHeader ? '<div class="sheet-running-header"><span>' + data.runningHeader + '</span><span></span></div>' : "";
+        var footerHtml = data.showPageNumbers ? '<div class="sheet-running-footer">— 1 —</div>' : "";
+        sheet.innerHTML = headerHtml + result.html + footerHtml;
+      }
+
+      if (window.VellumBridge && window.VellumBridge.onRenderComplete) {
+        window.VellumBridge.onRenderComplete();
+      }
+    } catch (err) {
+      sheet.innerHTML = '<div class="math-err">Render error: ' + err.message + "</div>";
+    }
+  };
+
+  window.vellumSyncToLine = function (lineNum) {
+    var blocks = document.querySelectorAll("[data-line]");
+    var target = null;
+    for (var i = 0; i < blocks.length; i++) {
+      var ln = parseInt(blocks[i].getAttribute("data-line"), 10);
+      if (ln <= lineNum) target = blocks[i];
+      else break;
+    }
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  };
+
+  window.vellumExportEquationPng = function (latexStr, scale) {
+    try {
+      var tmp = document.createElement("div");
+      tmp.style.cssText = "position:fixed;left:-9999px;top:0;padding:24px;background:transparent;color:#111114;font-size:28px;";
+      tmp.innerHTML = katex.renderToString(latexStr, { displayMode: true, throwOnError: false, strict: false });
+      document.body.appendChild(tmp);
+      var rect = tmp.getBoundingClientRect();
+      var w = Math.max(120, Math.ceil(rect.width) + 20);
+      var h = Math.max(60, Math.ceil(rect.height) + 20);
+      var svgMarkup =
+        '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '">' +
+        '<foreignObject width="100%" height="100%">' +
+        '<div xmlns="http://www.w3.org/1999/xhtml" style="font-size:28px;color:#111114;padding:10px;display:flex;align-items:center;justify-content:center;font-family:KaTeX_Main,serif;">' +
+        tmp.innerHTML + '</div></foreignObject></svg>';
+      document.body.removeChild(tmp);
+      if (window.VellumBridge && window.VellumBridge.onEquationSvgReady) {
+        window.VellumBridge.onEquationSvgReady(svgMarkup, latexStr);
+      }
+    } catch (e) {}
+  };
+
+  // Bidirectional tap-to-source SyncTeX
+  document.addEventListener("click", function (ev) {
+    var blk = ev.target.closest("[data-line]");
+    if (blk && window.VellumBridge && window.VellumBridge.onTapLine) {
+      var ln = parseInt(blk.getAttribute("data-line"), 10);
+      blk.classList.add("sync-pulse");
+      setTimeout(function () { blk.classList.remove("sync-pulse"); }, 420);
+      window.VellumBridge.onTapLine(ln);
+    }
+  });
+
+  // Long-press on equation -> native action sheet
+  document.addEventListener("touchstart", function (ev) {
+    var eq = ev.target.closest("[data-latex]");
+    if (!eq) return;
+    clearTimeout(longPressTimer);
+    longPressTimer = setTimeout(function () {
+      var tex = eq.getAttribute("data-latex");
+      if (tex && window.VellumBridge && window.VellumBridge.onEquationLongPress) {
+        window.VellumBridge.onEquationLongPress(tex);
+      }
+    }, 480);
+  }, { passive: true });
+
+  document.addEventListener("touchend", function () { clearTimeout(longPressTimer); }, { passive: true });
+  document.addEventListener("touchmove", function () { clearTimeout(longPressTimer); }, { passive: true });
+})();
+</script>
+</body>
+</html>

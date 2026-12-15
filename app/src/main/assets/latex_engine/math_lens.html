@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<link rel="stylesheet" href="katex/katex.min.css" />
+<script src="katex/katex.min.js"></script>
+<script src="katex/mhchem.min.js"></script>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  #lens {
+    min-height: 40px;
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    color: #1A1A1D;
+    transition: opacity 0.16s ease;
+  }
+  body.dark #lens { color: #F2F2F7; }
+  #lens.stale { opacity: 0.62; }
+  .katex-display { margin: 0 !important; }
+</style>
+</head>
+<body>
+<div id="lens"></div>
+<script>
+(function () {
+  var lens = document.getElementById("lens");
+  var lastValidHtml = "";
+  var baseMacros = {
+    "\\R": "\\mathbb{R}", "\\N": "\\mathbb{N}", "\\Z": "\\mathbb{Z}",
+    "\\Q": "\\mathbb{Q}", "\\C": "\\mathbb{C}", "\\E": "\\mathbb{E}",
+    "\\P": "\\mathbb{P}", "\\dd": "\\,\\mathrm{d}"
+  };
+
+  window.renderLens = function (payloadB64) {
+    try {
+      var data = JSON.parse(decodeURIComponent(escape(atob(payloadB64))));
+      document.body.className = data.dark ? "dark" : "";
+      var expr = (data.math || "").trim();
+      var macros = Object.assign({}, baseMacros, data.macros || {});
+      if (!expr) {
+        lens.innerHTML = "";
+        lastValidHtml = "";
+        return;
+      }
+      try {
+        var html = katex.renderToString(expr, {
+          displayMode: !!data.displayMode,
+          throwOnError: true,
+          strict: false,
+          trust: true,
+          macros: macros
+        });
+        lastValidHtml = html;
+        lens.classList.remove("stale");
+        lens.innerHTML = html;
+      } catch (syntaxErr) {
+        // Forgiving calm UX: hold last valid render at 62% opacity while mid-typing
+        if (lastValidHtml) {
+          lens.classList.add("stale");
+          lens.innerHTML = lastValidHtml;
+        } else {
+          var soft = katex.renderToString(expr, {
+            displayMode: !!data.displayMode,
+            throwOnError: false,
+            strict: false,
+            errorColor: data.dark ? "#FBBF24" : "#B45309",
+            macros: macros
+          });
+          lens.classList.add("stale");
+          lens.innerHTML = soft;
+        }
+      }
+    } catch (e) {}
+  };
+})();
+</script>
+</body>
+</html>

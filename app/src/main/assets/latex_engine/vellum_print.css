@@ -1,0 +1,499 @@
+/* Vellum Publication Typography & Print Stylesheet */
+:root {
+  --desk-bg: #EFECE6;
+  --paper-bg: #FFFFFF;
+  --ink: #1A1A1D;
+  --ink-muted: #5A5A60;
+  --rule: #D8D5CE;
+  --accent: #0066CC;
+  --callout-bg: #F6F5F1;
+  --code-bg: #F4F3EF;
+  --font-body: "KaTeX_Main", "Times New Roman", Georgia, serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --base-size: 11pt;
+  --line-height: 1.56;
+  --page-padding-v: 34px;
+  --page-padding-h: 30px;
+}
+
+body.theme-ivory {
+  --desk-bg: #E8E3D9;
+  --paper-bg: #FBF8F1;
+  --ink: #221F1A;
+  --ink-muted: #665F54;
+  --rule: #DDD6C8;
+  --callout-bg: #F2ECE0;
+  --code-bg: #EFE9DD;
+}
+
+body.theme-dark {
+  --desk-bg: #0D0D0F;
+  --paper-bg: #161619;
+  --ink: #EDEDEF;
+  --ink-muted: #9898A0;
+  --rule: #2C2C32;
+  --accent: #54A6FF;
+  --callout-bg: #1E1E22;
+  --code-bg: #1E1E24;
+}
+
+body.font-sans { --font-body: var(--font-sans); }
+body.font-stix { --font-body: "Times New Roman", "KaTeX_Main", Georgia, serif; }
+body.font-libertinus { --font-body: Georgia, "KaTeX_Main", serif; }
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--desk-bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--base-size);
+  line-height: var(--line-height);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+#paper-stage {
+  padding: 14px 10px 64px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.vellum-sheet {
+  width: 100%;
+  max-width: 794px;
+  background: var(--paper-bg);
+  color: var(--ink);
+  padding: var(--page-padding-v) var(--page-padding-h);
+  border-radius: 4px;
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.08), 0 0 0 0.5px rgba(0, 0, 0, 0.05);
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+
+.vellum-sheet.two-column {
+  column-count: 2;
+  column-gap: 24px;
+  column-rule: none;
+}
+
+.vellum-sheet.two-column .doc-header,
+.vellum-sheet.two-column .doc-abstract,
+.vellum-sheet.two-column .doc-toc,
+.vellum-sheet.two-column .full-span {
+  column-span: all;
+}
+
+.vellum-slide {
+  width: 100%;
+  max-width: 794px;
+  aspect-ratio: 16 / 9;
+  background: var(--paper-bg);
+  color: var(--ink);
+  padding: 36px 46px;
+  border-radius: 6px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  position: relative;
+  page-break-after: always;
+  break-after: page;
+}
+
+.vellum-slide .slide-title {
+  font-size: 1.45em;
+  font-weight: 700;
+  color: var(--ink);
+  border-bottom: 1.5px solid var(--accent);
+  padding-bottom: 8px;
+  margin-bottom: 18px;
+}
+
+.vellum-slide .slide-num {
+  position: absolute;
+  bottom: 14px;
+  right: 22px;
+  font-size: 0.78em;
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+}
+
+.doc-header {
+  text-align: center;
+  margin-bottom: 1.8em;
+  padding-bottom: 1em;
+}
+
+.doc-title {
+  font-size: 1.72em;
+  font-weight: 700;
+  line-height: 1.24;
+  margin: 0 0 0.45em 0;
+  letter-spacing: -0.01em;
+}
+
+.doc-author {
+  font-size: 1.05em;
+  margin: 0 0 0.25em 0;
+  color: var(--ink);
+}
+
+.doc-date {
+  font-size: 0.92em;
+  color: var(--ink-muted);
+}
+
+.doc-abstract {
+  margin: 0 1.4em 1.6em 1.4em;
+  font-size: 0.93em;
+  line-height: 1.5;
+}
+
+.doc-abstract-title {
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.95em;
+  margin-bottom: 0.4em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.doc-toc {
+  margin: 1.2em 0 1.8em 0;
+  padding: 12px 16px;
+  background: var(--callout-bg);
+  border-radius: 6px;
+  font-size: 0.94em;
+}
+
+.doc-toc-title {
+  font-weight: 700;
+  font-size: 1.08em;
+  margin-bottom: 8px;
+}
+
+.doc-toc-item {
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.doc-toc-item.lvl-2 { padding-left: 16px; font-size: 0.95em; color: var(--ink-muted); }
+.doc-toc-item.lvl-3 { padding-left: 32px; font-size: 0.9em; color: var(--ink-muted); }
+
+h1.tex-part { font-size: 1.65em; font-weight: 700; text-align: center; margin: 1.6em 0 0.8em; break-after: avoid; }
+h1.tex-chapter { font-size: 1.5em; font-weight: 700; margin: 1.5em 0 0.7em; border-bottom: 1px solid var(--rule); padding-bottom: 6px; break-after: avoid; }
+h2.tex-section { font-size: 1.26em; font-weight: 700; margin: 1.35em 0 0.55em; break-after: avoid; }
+h3.tex-subsection { font-size: 1.1em; font-weight: 700; margin: 1.15em 0 0.42em; break-after: avoid; }
+h4.tex-subsubsection { font-size: 1.0em; font-weight: 700; margin: 0.95em 0 0.35em; break-after: avoid; }
+
+.sec-num { margin-right: 0.55em; }
+
+p.tex-para {
+  margin: 0 0 0.85em 0;
+  text-align: justify;
+  hyphens: auto;
+}
+
+.tex-block {
+  position: relative;
+  border-radius: 4px;
+  transition: background-color 0.25s ease;
+}
+
+.tex-block.sync-pulse {
+  background-color: rgba(0, 102, 204, 0.11);
+}
+
+.math-display-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  margin: 0.95em 0;
+  padding: 4px 2px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  break-inside: avoid;
+  border-radius: 5px;
+}
+
+.math-display-wrap:active {
+  background: rgba(0, 102, 204, 0.08);
+}
+
+.math-display-inner {
+  flex: 1;
+  text-align: center;
+  min-width: 0;
+}
+
+.eq-tag {
+  font-size: 0.92em;
+  color: var(--ink-muted);
+  margin-left: 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.math-inline {
+  padding: 0 1px;
+  border-radius: 3px;
+}
+
+.math-inline:active {
+  background: rgba(0, 102, 204, 0.12);
+}
+
+.math-err {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(217, 119, 6, 0.12);
+  color: #B45309;
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+}
+
+body.theme-dark .math-err {
+  color: #FBBF24;
+  background: rgba(251, 191, 36, 0.14);
+}
+
+ul.tex-list, ol.tex-list {
+  margin: 0.5em 0 0.9em 0;
+  padding-left: 1.65em;
+}
+
+ul.tex-list li, ol.tex-list li {
+  margin-bottom: 0.35em;
+}
+
+dl.tex-desc dt { font-weight: 700; display: inline; margin-right: 0.45em; }
+dl.tex-desc dd { display: inline; margin: 0; }
+dl.tex-desc .desc-row { margin-bottom: 0.45em; }
+
+.tex-theorem {
+  margin: 1.05em 0;
+  padding: 10px 14px;
+  background: var(--callout-bg);
+  border-left: 2.5px solid var(--accent);
+  border-radius: 0 5px 5px 0;
+  break-inside: avoid;
+}
+
+.tex-theorem.style-italic .thm-body { font-style: italic; }
+.tex-theorem .thm-head { font-weight: 700; font-style: normal; margin-right: 0.4em; }
+
+.tex-proof {
+  margin: 0.85em 0 1.1em 0;
+  break-inside: avoid;
+}
+
+.tex-proof .proof-head { font-style: italic; font-weight: 600; margin-right: 0.4em; }
+.tex-proof .qed-box { float: right; font-style: normal; font-size: 0.95em; }
+
+blockquote.tex-quote {
+  margin: 0.9em 1.5em;
+  padding-left: 12px;
+  border-left: 2px solid var(--rule);
+  color: var(--ink-muted);
+  font-style: italic;
+}
+
+.tex-center { text-align: center; margin: 0.8em 0; }
+
+.tex-table-wrap {
+  margin: 1.1em 0;
+  overflow-x: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  break-inside: avoid;
+}
+
+table.tex-table {
+  border-collapse: collapse;
+  margin: 0 auto;
+  font-size: 0.94em;
+}
+
+table.tex-table th, table.tex-table td {
+  padding: 6px 12px;
+  vertical-align: middle;
+}
+
+table.tex-table tr.rule-top td, table.tex-table tr.rule-top th { border-top: 1.5px solid var(--ink); }
+table.tex-table tr.rule-mid td, table.tex-table tr.rule-mid th { border-top: 0.9px solid var(--ink); }
+table.tex-table tr.rule-bottom td, table.tex-table tr.rule-bottom th { border-bottom: 1.5px solid var(--ink); }
+table.tex-table tr.rule-hline td, table.tex-table tr.rule-hline th { border-top: 0.8px solid var(--rule); }
+table.tex-table td.vl, table.tex-table th.vl { border-left: 0.8px solid var(--rule); }
+table.tex-table td.vr, table.tex-table th.vr { border-right: 0.8px solid var(--rule); }
+
+figure.tex-figure {
+  margin: 1.2em 0;
+  text-align: center;
+  break-inside: avoid;
+}
+
+figure.tex-figure img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 3px;
+}
+
+figcaption.tex-caption {
+  margin-top: 0.55em;
+  font-size: 0.9em;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+pre.tex-code {
+  margin: 0.95em 0;
+  padding: 12px 14px;
+  background: var(--code-bg);
+  border: 0.5px solid var(--rule);
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+  line-height: 1.48;
+  overflow-x: auto;
+  white-space: pre;
+  break-inside: avoid;
+}
+
+.code-kw { color: #005CC5; font-weight: 600; }
+.code-str { color: #22863A; }
+.code-com { color: #6A737D; font-style: italic; }
+.code-num { color: #B31D28; }
+body.theme-dark .code-kw { color: #79B8FF; }
+body.theme-dark .code-str { color: #85E89D; }
+body.theme-dark .code-com { color: #8B949E; }
+body.theme-dark .code-num { color: #F97583; }
+
+.tikz-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 1em 0;
+  break-inside: avoid;
+}
+
+.tikz-svg {
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.tex-ref { color: var(--accent); text-decoration: none; }
+.tex-cite { color: var(--accent); text-decoration: none; }
+.tex-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.tex-sc { font-variant: small-caps; }
+.tex-tt { font-family: var(--font-mono); font-size: 0.9em; background: var(--code-bg); padding: 1px 4px; border-radius: 3px; }
+.tex-fn-mark { font-size: 0.72em; vertical-align: super; color: var(--accent); margin-left: 1px; }
+
+.doc-footnotes {
+  margin-top: 2em;
+  padding-top: 10px;
+  border-top: 0.8px solid var(--rule);
+  font-size: 0.86em;
+  color: var(--ink-muted);
+}
+
+.doc-footnotes .fn-row { margin-bottom: 4px; }
+
+.doc-bibliography {
+  margin-top: 2em;
+  padding-top: 0.8em;
+  border-top: 0.8px solid var(--rule);
+}
+
+.doc-bib-title {
+  font-size: 1.22em;
+  font-weight: 700;
+  margin-bottom: 0.7em;
+}
+
+.bib-item {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 0.55em;
+  font-size: 0.92em;
+  line-height: 1.45;
+}
+
+.bib-key {
+  min-width: 32px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.page-break-marker {
+  border: 0;
+  border-top: 1px dashed var(--rule);
+  margin: 22px 0;
+  position: relative;
+  page-break-after: always;
+  break-after: page;
+}
+
+.sheet-running-header {
+  font-size: 0.78em;
+  color: var(--ink-muted);
+  border-bottom: 0.5px solid var(--rule);
+  padding-bottom: 6px;
+  margin-bottom: 18px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.sheet-running-footer {
+  font-size: 0.78em;
+  color: var(--ink-muted);
+  text-align: center;
+  margin-top: 24px;
+  padding-top: 8px;
+  border-top: 0.5px solid var(--rule);
+}
+
+@media print {
+  html, body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    --paper-bg: #FFFFFF;
+    --ink: #000000;
+    --ink-muted: #444444;
+    --rule: #CCCCCC;
+    --callout-bg: #F6F6F6;
+    --code-bg: #F5F5F5;
+    --accent: #004499;
+  }
+  #paper-stage {
+    padding: 0 !important;
+    display: block !important;
+  }
+  .vellum-sheet {
+    max-width: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+  }
+  .vellum-slide {
+    max-width: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    height: 100vh !important;
+  }
+  .page-break-marker {
+    border: none !important;
+    margin: 0 !important;
+  }
+}
