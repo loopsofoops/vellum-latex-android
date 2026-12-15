@@ -12,7 +12,6 @@ import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
-import kotlin.math.max
 
 class VellumRepository(private val context: Context) {
 
@@ -27,7 +26,9 @@ class VellumRepository(private val context: Context) {
         purgeExpiredTrash()
     }
 
-    fun getDarkModePref(): Int = prefs.getInt("theme_mode", 0) // 0=system, 1=light, 2=dark
+    private fun tex(raw: String): String = raw.trimIndent().replace('§', '$')
+
+    fun getDarkModePref(): Int = prefs.getInt("theme_mode", 0)
     fun setDarkModePref(mode: Int) = prefs.edit().putInt("theme_mode", mode).apply()
 
     fun getEditorFontPref(): EditorFontChoice {
@@ -307,7 +308,6 @@ class VellumRepository(private val context: Context) {
         }
     }
 
-    // Version Snapshots
     fun saveSnapshot(docId: String, label: String, fileName: String, content: String): DocumentSnapshot {
         val snapId = UUID.randomUUID().toString().take(8)
         val ts = System.currentTimeMillis()
@@ -319,7 +319,6 @@ class VellumRepository(private val context: Context) {
             put("content", content)
         }
         atomicWrite(File(getSnapshotsDir(docId), "${ts}_$snapId.json"), obj.toString())
-        // Retain latest 30 snapshots
         val allSnaps = getSnapshotsDir(docId).listFiles()?.sortedByDescending { it.name } ?: emptyList()
         if (allSnaps.size > 30) {
             allSnaps.drop(30).forEach { it.delete() }
@@ -344,7 +343,6 @@ class VellumRepository(private val context: Context) {
         } ?: emptyList()
     }
 
-    // Custom Snippets & Macros
     fun loadSnippets(): List<UserSnippet> {
         if (!snippetsFile.exists()) return emptyList()
         return try {
@@ -387,7 +385,6 @@ class VellumRepository(private val context: Context) {
         return map
     }
 
-    // Export / Import Project ZIP
     fun exportProjectZip(docId: String, outputFile: File): File {
         val dir = getDocDir(docId)
         ZipOutputStream(BufferedOutputStream(FileOutputStream(outputFile))).use { zos ->
@@ -492,33 +489,33 @@ $body
             subtitle = "Zero-boilerplate Stack Exchange mode",
             category = "Notes",
             isProject = false,
-            mainTex = """
+            mainTex = tex("""
 # Spectral Decomposition & Gaussian Integrals
 
 Start typing prose and math immediately without preamble boilerplate. Tap inside any equation to summon the live floating Math Lens.
 
 The classical Gaussian integral evaluates via polar coordinates:
-$$
+§§
 \int_{-\infty}^{\infty} e^{-x^2} \dd x = \sqrt{\pi}
-$$
+§§
 
-For a real symmetric operator $A \in \R^{n \times n}$, there exists an orthogonal matrix $Q$ such that $A = Q \Lambda Q^\top$, yielding the trace identity:
+For a real symmetric operator §A \in \R^{n \times n}§, there exists an orthogonal matrix §Q§ such that §A = Q \Lambda Q^\top§, yielding the trace identity:
 \begin{align}
   \operatorname{tr}(e^{-tA}) &= \sum_{k=1}^{n} e^{-t \lambda_k} \\
   \det(A) &= \prod_{k=1}^{n} \lambda_k
 \end{align}
 
 \begin{theorem}[Rayleigh Quotient]
-For any nonzero vector $x \in \R^n$, the smallest and largest eigenvalues bound the quadratic form:
+For any nonzero vector §x \in \R^n§, the smallest and largest eigenvalues bound the quadratic form:
 \[
   \lambda_{\min} \le \frac{x^\top A x}{x^\top x} \le \lambda_{\max}.
 \]
 \end{theorem}
 
 \begin{proof}
-Expand $x = \sum_{i=1}^n c_i q_i$ in the orthonormal eigenbasis of $A$. Then $x^\top A x = \sum_i \lambda_i c_i^2$, which lies cleanly between $\lambda_{\min} \sum_i c_i^2$ and $\lambda_{\max} \sum_i c_i^2$.
+Expand §x = \sum_{i=1}^n c_i q_i§ in the orthonormal eigenbasis of §A§. Then §x^\top A x = \sum_i \lambda_i c_i^2§, which lies cleanly between §\lambda_{\min} \sum_i c_i^2§ and §\lambda_{\max} \sum_i c_i^2§.
 \end{proof}
-""".trimIndent()
+""")
         ),
         LatexTemplate(
             id = "academic_paper",
@@ -527,7 +524,7 @@ Expand $x = \sum_{i=1}^n c_i q_i$ in the orthonormal eigenbasis of $A$. Then $x^
             category = "Academic",
             isProject = true,
             bibTex = defaultBibTemplate(),
-            mainTex = """
+            mainTex = tex("""
 \documentclass[11pt,a4paper]{article}
 \usepackage{amsmath,amssymb,amsthm,booktabs}
 
@@ -544,7 +541,7 @@ We present a concise exposition of Euler--Lagrange optimality conditions and ill
 
 \section{Introduction}
 \label{sec:intro}
-Consider a smooth Lagrangian $L(t, q, \dot{q})$ governing the action functional
+Consider a smooth Lagrangian §L(t, q, \dot{q})§ governing the action functional
 \begin{equation}
   \label{eq:action}
   \mathcal{S}[q] = \int_{t_0}^{t_1} L\bigl(t, q(t), \dot{q}(t)\bigr) \dd t.
@@ -554,7 +551,7 @@ Stationarity of \eqref{eq:action} under fixed boundary conditions yields the fun
 \section{Main Result}
 \begin{theorem}[Euler--Lagrange Equation]
 \label{thm:el}
-If $q \in C^2([t_0, t_1])$ extremizes $\mathcal{S}[q]$, then for all $t \in (t_0, t_1)$:
+If §q \in C^2([t_0, t_1])§ extremizes §\mathcal{S}[q]§, then for all §t \in (t_0, t_1)§:
 \[
   \frac{\partial L}{\partial q} - \frac{\mathrm{d}}{\mathrm{d}t}\left(\frac{\partial L}{\partial \dot{q}}\right) = 0.
 \]
@@ -566,9 +563,9 @@ If $q \in C^2([t_0, t_1])$ extremizes $\mathcal{S}[q]$, then for all $t \in (t_0
 \toprule
 Method & Order & Stability \\
 \midrule
-Forward Euler & $\mathcal{O}(h)$ & Conditional \\
-RK4 & $\mathcal{O}(h^4)$ & Conditional \\
-Symplectic Leapfrog & $\mathcal{O}(h^2)$ & Energy Preserving \\
+Forward Euler & §\mathcal{O}(h)§ & Conditional \\
+RK4 & §\mathcal{O}(h^4)§ & Conditional \\
+Symplectic Leapfrog & §\mathcal{O}(h^2)§ & Energy Preserving \\
 \bottomrule
 \end{tabular}
 \caption{Comparison of numerical integrators for Hamiltonian systems.}
@@ -588,7 +585,7 @@ Symplectic Leapfrog & $\mathcal{O}(h^2)$ & Energy Preserving \\
 As summarized in Table \ref{tab:integrators} and Theorem \ref{thm:el}, symplectic discretization preserves phase volume over long horizons.
 
 \end{document}
-""".trimIndent()
+""")
         ),
         LatexTemplate(
             id = "ieee_two_col",
@@ -597,7 +594,7 @@ As summarized in Table \ref{tab:integrators} and Theorem \ref{thm:el}, symplecti
             category = "Academic",
             isProject = true,
             bibTex = defaultBibTemplate(),
-            mainTex = """
+            mainTex = tex("""
 \documentclass[10pt,twocolumn]{article}
 \title{Low-Latency Offline Rendering for Mobile Scientific Publishing}
 \author{Vellum Systems Group}
@@ -611,7 +608,7 @@ Dual-column technical publications demand precise equation scaling, dense typogr
 \end{abstract}
 
 \section{Problem Formulation}
-Given a tokenized document buffer $D = (t_1, \dots, t_m)$, incremental diffing updates the rendered AST in $\mathcal{O}(\Delta)$ time rather than $\mathcal{O}(m)$.
+Given a tokenized document buffer §D = (t_1, \dots, t_m)§, incremental diffing updates the rendered AST in §\mathcal{O}(\Delta)§ time rather than §\mathcal{O}(m)§.
 
 \begin{equation}
   \mathcal{L}(\theta) = \frac{1}{N} \sum_{i=1}^{N} \ell\bigl(f_\theta(x_i), y_i\bigr) + \frac{\lambda}{2}\|\theta\|_2^2
@@ -627,7 +624,7 @@ def step_grad(theta, grad, lr=1e-3):
 \section{Conclusion}
 Fully local compilation eliminates cloud latency while preserving publication aesthetics \cite{knuth1984}.
 \end{document}
-""".trimIndent()
+""")
         ),
         LatexTemplate(
             id = "homework",
@@ -635,7 +632,7 @@ Fully local compilation eliminates cloud latency while preserving publication ae
             subtitle = "Structured exercises, theorems & solutions",
             category = "Study",
             isProject = false,
-            mainTex = """
+            mainTex = tex("""
 \documentclass[11pt]{article}
 \title{Real Analysis --- Problem Set 4}
 \author{Student Name}
@@ -645,25 +642,25 @@ Fully local compilation eliminates cloud latency while preserving publication ae
 \maketitle
 
 \begin{problem}[Cauchy-Schwarz Inequality]
-Prove that for all vectors $u, v \in \R^n$,
+Prove that for all vectors §u, v \in \R^n§,
 \[
   |\langle u, v \rangle|^2 \le \|u\|^2 \|v\|^2.
 \]
 \end{problem}
 
 \begin{proof}
-For every scalar $t \in \R$, non-negativity of the norm implies
+For every scalar §t \in \R§, non-negativity of the norm implies
 \begin{align*}
   0 \le \|u - t v\|^2 &= \|u\|^2 - 2t \langle u, v \rangle + t^2 \|v\|^2.
 \end{align*}
-Viewing the right-hand side as a non-negative quadratic in $t$, its discriminant must satisfy $\Delta = 4\langle u, v \rangle^2 - 4\|u\|^2 \|v\|^2 \le 0$.
+Viewing the right-hand side as a non-negative quadratic in §t§, its discriminant must satisfy §\Delta = 4\langle u, v \rangle^2 - 4\|u\|^2 \|v\|^2 \le 0§.
 \end{proof}
 
 \begin{problem}[Chemical Equilibrium]
-Write the balanced Haber-Bosch synthesis reaction: $\ce{N2(g) + 3H2(g) <=> 2NH3(g)}$.
+Write the balanced Haber-Bosch synthesis reaction: §\ce{N2(g) + 3H2(g) <=> 2NH3(g)}§.
 \end{problem}
 \end{document}
-""".trimIndent()
+""")
         ),
         LatexTemplate(
             id = "slides",
@@ -671,7 +668,7 @@ Write the balanced Haber-Bosch synthesis reaction: $\ce{N2(g) + 3H2(g) <=> 2NH3(
             subtitle = "Beamer frames exported directly as slide PDF",
             category = "Presentation",
             isProject = false,
-            mainTex = """
+            mainTex = tex("""
 \documentclass{beamer}
 \title{Information Geometry}
 \author{Speaker Name}
@@ -681,7 +678,7 @@ Write the balanced Haber-Bosch synthesis reaction: $\ce{N2(g) + 3H2(g) <=> 2NH3(
 
 \begin{frame}
 \frametitle{Fisher Information Metric}
-On a parametric statistical manifold $\mathcal{M} = \{p_\theta : \theta \in \Theta\}$, the Fisher matrix defines a Riemannian metric:
+On a parametric statistical manifold §\mathcal{M} = \{p_\theta : \theta \in \Theta\}§, the Fisher matrix defines a Riemannian metric:
 \[
   g_{ij}(\theta) = \E_{p_\theta}\!\left[\frac{\partial \log p_\theta}{\partial \theta_i}\frac{\partial \log p_\theta}{\partial \theta_j}\right].
 \]
@@ -691,13 +688,13 @@ On a parametric statistical manifold $\mathcal{M} = \{p_\theta : \theta \in \The
 \frametitle{Natural Gradient Descent}
 \begin{itemize}
   \item Steepest descent with respect to KL divergence rather than Euclidean norm.
-  \item Invariant under smooth reparameterizations of $\theta$.
-  \item Update rule: $\theta_{k+1} = \theta_k - \eta \, g(\theta_k)^{-1} \nabla \mathcal{L}(\theta_k)$.
+  \item Invariant under smooth reparameterizations of §\theta§.
+  \item Update rule: §\theta_{k+1} = \theta_k - \eta \, g(\theta_k)^{-1} \nabla \mathcal{L}(\theta_k)§.
 \end{itemize}
 \end{frame}
 
 \end{document}
-""".trimIndent()
+""")
         ),
         LatexTemplate(
             id = "cv_minimal",
@@ -705,18 +702,18 @@ On a parametric statistical manifold $\mathcal{M} = \{p_\theta : \theta \in \The
             subtitle = "Crisp editorial typography for applications",
             category = "Personal",
             isProject = false,
-            mainTex = """
+            mainTex = tex("""
 \documentclass[11pt]{article}
 \title{Jordan Mercer}
 \author{Applied Mathematician \& Systems Engineer --- San Francisco, CA}
-\date{jordan@example.org \quad $\cdot$ \quad github.com/jmercer}
+\date{jordan@example.org \quad §\cdot§ \quad github.com/jmercer}
 
 \begin{document}
 \maketitle
 
 \section*{Experience}
 \begin{description}
-  \item[Senior Research Engineer, Meridian Labs (2023--Present)] Designed low-latency numerical solvers achieving $3.4\times$ speedup on ARM64 edge hardware.
+  \item[Senior Research Engineer, Meridian Labs (2023--Present)] Designed low-latency numerical solvers achieving §3.4\times§ speedup on ARM64 edge hardware.
   \item[Quantitative Researcher, Apex Quantitative (2020--2023)] Built stochastic volatility models and real-time risk engines in C++ and Python.
 \end{description}
 
@@ -729,7 +726,7 @@ On a parametric statistical manifold $\mathcal{M} = \{p_\theta : \theta \in \The
 \section*{Selected Skills}
 \texttt{LaTeX}, \texttt{Kotlin}, \texttt{C++20}, \texttt{Python}, \texttt{Convex Optimization}, \texttt{Numerical PDEs}.
 \end{document}
-""".trimIndent()
+""")
         ),
         LatexTemplate(
             id = "cheatsheet",
@@ -737,7 +734,7 @@ On a parametric statistical manifold $\mathcal{M} = \{p_\theta : \theta \in \The
             subtitle = "Compact two-column reference layout",
             category = "Study",
             isProject = false,
-            mainTex = """
+            mainTex = tex("""
 \documentclass[9pt,twocolumn]{article}
 \title{Calculus \& Linear Algebra Quick Reference}
 \date{}
@@ -747,24 +744,24 @@ On a parametric statistical manifold $\mathcal{M} = \{p_\theta : \theta \in \The
 
 \section*{Derivatives}
 \begin{itemize}
-  \item $\dv{f(g(x))}{x} = f'(g(x)) g'(x)$
-  \item $\dv{}{x}\ln|x| = \frac{1}{x}, \quad \dv{}{x}\arctan x = \frac{1}{1+x^2}$
+  \item §\dv{f(g(x))}{x} = f'(g(x)) g'(x)§
+  \item §\dv{}{x}\ln|x| = \frac{1}{x}, \quad \dv{}{x}\arctan x = \frac{1}{1+x^2}§
 \end{itemize}
 
 \section*{Integrals}
 \begin{itemize}
-  \item $\int u \dd v = uv - \int v \dd u$
-  \item $\int \frac{\dd x}{x^2 + a^2} = \frac{1}{a}\arctan\!\left(\frac{x}{a}\right) + C$
+  \item §\int u \dd v = uv - \int v \dd u§
+  \item §\int \frac{\dd x}{x^2 + a^2} = \frac{1}{a}\arctan\!\left(\frac{x}{a}\right) + C§
 \end{itemize}
 
 \section*{Matrix Identities}
 \begin{itemize}
-  \item $(AB)^\top = B^\top A^\top, \quad (AB)^{-1} = B^{-1}A^{-1}$
-  \item $\det(e^A) = e^{\operatorname{tr}(A)}$
-  \item Sherman--Morrison: $(A + uv^\top)^{-1} = A^{-1} - \frac{A^{-1}uv^\top A^{-1}}{1 + v^\top A^{-1} u}$
+  \item §(AB)^\top = B^\top A^\top, \quad (AB)^{-1} = B^{-1}A^{-1}§
+  \item §\det(e^A) = e^{\operatorname{tr}(A)}§
+  \item Sherman--Morrison: §(A + uv^\top)^{-1} = A^{-1} - \frac{A^{-1}uv^\top A^{-1}}{1 + v^\top A^{-1} u}§
 \end{itemize}
 \end{document}
-""".trimIndent()
+""")
         )
     )
 }

@@ -15,9 +15,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/**
- * Minimalist 1.5dp uniform-stroke SF-inspired vector icons drawn natively.
- */
 @Composable
 fun VIcon(
     name: String,

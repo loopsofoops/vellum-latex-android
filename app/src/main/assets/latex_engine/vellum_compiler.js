@@ -142,7 +142,6 @@
       meta.date = rawDate;
     }
 
-    // Parse \newcommand & \renewcommand
     var ncRe = /\\(?:re)?newcommand\*?\s*\{?(\\[a-zA-Z]+)\}?\s*(?:\[\d+\])?\s*\{/g;
     var m;
     while ((m = ncRe.exec(preamble)) !== null) {
@@ -152,13 +151,11 @@
       }
     }
 
-    // Parse \DeclareMathOperator
     var dmoRe = /\\DeclareMathOperator\*?\s*\{(\\[a-zA-Z]+)\}\s*\{([^}]+)\}/g;
     while ((m = dmoRe.exec(preamble)) !== null) {
       meta.macros[m[1]] = "\\operatorname{" + m[2] + "}";
     }
 
-    // Parse \newtheorem
     var ntRe = /\\newtheorem\*?\s*\{([^}]+)\}(?:\[[^\]]*\])?\{([^}]+)\}/g;
     while ((m = ntRe.exec(preamble)) !== null) {
       meta.theorems[m[1].trim()] = { title: m[2].trim(), italic: true };
@@ -291,7 +288,6 @@
           primitives.push({ type: "rect", p1: parsePoint(rectM[1]), p2: parsePoint(rectM[2]), style: st });
           return;
         }
-        // Polyline / edges
         var pts = [];
         var pre = /\(([^)]+)\)/g;
         var pm;
@@ -361,7 +357,6 @@
     var projectBaseUrl = opts.projectBaseUrl || "";
     var bibStyle = opts.bibStyle || "ieee";
 
-    // Inline \input{} and \include{}
     var expanded = String(source || "").replace(/\\(?:input|include)\{([^}]+)\}/g, function (_, name) {
       var key = name.trim();
       if (projectFiles[key]) return "\n" + projectFiles[key] + "\n";
@@ -404,7 +399,6 @@
       projectBaseUrl: projectBaseUrl
     };
 
-    // Pass 1: Pre-scan headings, numbered equations, figures, tables, theorems & labels
     var scanCounters = [0, 0, 0, 0];
     var scanEq = 0, scanFig = 0, scanTab = 0, scanThm = 0;
     var lastAnchorNum = "";
@@ -459,7 +453,6 @@
       var len = text.length;
 
       while (i < len) {
-        // Inline display math \[...\]
         if (text[i] === "\\" && text[i + 1] === "[") {
           var endBracket = text.indexOf("\\]", i + 2);
           if (endBracket !== -1) {
@@ -469,7 +462,6 @@
             continue;
           }
         }
-        // Inline math \(...\)
         if (text[i] === "\\" && text[i + 1] === "(") {
           var endParen = text.indexOf("\\)", i + 2);
           if (endParen !== -1) {
@@ -479,7 +471,6 @@
             continue;
           }
         }
-        // $$...$$
         if (text[i] === "$" && text[i + 1] === "$") {
           var endDD = text.indexOf("$$", i + 2);
           if (endDD !== -1) {
@@ -489,7 +480,6 @@
             continue;
           }
         }
-        // $...$
         if (text[i] === "$" && (i === 0 || text[i - 1] !== "\\")) {
           var j = i + 1;
           while (j < len) {
@@ -503,7 +493,6 @@
             continue;
           }
         }
-        // Escaped punctuation / line break
         if (text[i] === "\\") {
           if (text[i + 1] === "\\") {
             out += "<br/>";
@@ -525,7 +514,6 @@
             i += 2;
             continue;
           }
-          // Command name
           var cmdMatch = text.slice(i + 1).match(/^([a-zA-Z]+\*?)/);
           if (cmdMatch) {
             var cmd = cmdMatch[1];
@@ -650,13 +638,11 @@
               i = nextPos;
               continue;
             }
-            // Fallback: skip unknown command cleanly without crashing prose
             i = nextPos;
             continue;
           }
         }
 
-        // Stack Exchange / Markdown-friendly prose ergonomics when in Zero-Boilerplate Mode
         if (!hasDocEnv) {
           if (text.slice(i, i + 2) === "**") {
             var eb = text.indexOf("**", i + 2);
@@ -668,7 +654,6 @@
           }
         }
 
-        // Typographic punctuation
         if (text.slice(i, i + 3) === "---") { out += "&mdash;"; i += 3; continue; }
         if (text.slice(i, i + 2) === "--") { out += "&ndash;"; i += 2; continue; }
         if (text.slice(i, i + 2) === "``") { out += "&ldquo;"; i += 2; continue; }
@@ -775,7 +760,6 @@
           var para = paras[p].trim();
           if (!para) { cursor += paras[p].length + 2; continue; }
 
-          // Markdown headings in zero-boilerplate mode
           if (!hasDocEnv && /^#{1,3}\s+/.test(para)) {
             var hm = para.match(/^(#{1,3})\s+([\s\S]+)$/);
             var lvl = hm[1].length;
@@ -786,7 +770,6 @@
             continue;
           }
 
-          // Markdown bullet list in zero-boilerplate mode
           if (!hasDocEnv && /^[-*]\s+/.test(para)) {
             var items = para.split(/\n/).filter(function (l) { return /^[-*]\s+/.test(l.trim()); });
             var liHtml = items.map(function (it) { return "<li>" + renderInline(it.trim().replace(/^[-*]\s+/, "")) + "</li>"; }).join("");
@@ -870,7 +853,6 @@
           var envName = tm[1];
           var endTag = "\\end{" + envName + "}";
           var beginTag = "\\begin{" + envName + "}";
-          // Find matching nested \end{envName}
           var depth = 1;
           var searchPos = tm.index + tm[0].length;
           var endIdx = -1;
@@ -891,7 +873,6 @@
           var innerBody = endIdx !== -1 ? text.slice(innerStart, endIdx) : text.slice(innerStart);
           var envEndPos = endIdx !== -1 ? endIdx + endTag.length : len;
 
-          // Math display environments
           if (/^(equation|align|alignat|gather|multline|flalign|split)\*?$/.test(envName)) {
             var numbered = envName.slice(-1) !== "*";
             var labelHtml = "";
@@ -1030,7 +1011,6 @@
 
     var renderedBody = renderBlocks(body, bodyStartLine);
 
-    // Build TOC if requested
     if (renderedBody.indexOf("<!--TOC_PLACEHOLDER-->") !== -1) {
       var tocHtml = '<div class="doc-toc"><div class="doc-toc-title">Contents</div>' +
         state.toc.map(function (t) {
@@ -1039,7 +1019,6 @@
       renderedBody = renderedBody.replace("<!--TOC_PLACEHOLDER-->", tocHtml);
     }
 
-    // Footnotes
     if (state.footnotes.length > 0) {
       renderedBody += '<div class="doc-footnotes">' +
         state.footnotes.map(function (fn, idx) {
@@ -1047,7 +1026,6 @@
         }).join("") + "</div>";
     }
 
-    // Bibliography
     if (state.citedOrder.length > 0) {
       var bibHtml = '<div id="bib-section" class="doc-bibliography"><div class="doc-bib-title">References</div>';
       state.citedOrder.forEach(function (key) {

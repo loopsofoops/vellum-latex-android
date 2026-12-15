@@ -14,7 +14,6 @@ object SymbolCatalog {
     )
 
     val all: List<LatexSymbol> = listOf(
-        // Greek
         LatexSymbol("α", "\\alpha", "Alpha", "Greek", "alpha greek"),
         LatexSymbol("β", "\\beta", "Beta", "Greek", "beta greek"),
         LatexSymbol("γ", "\\gamma", "Gamma", "Greek", "gamma greek"),
@@ -44,7 +43,6 @@ object SymbolCatalog {
         LatexSymbol("Ψ", "\\Psi", "Capital Psi", "Greek", "psi state"),
         LatexSymbol("Ω", "\\Omega", "Capital Omega", "Greek", "omega sample space ohm"),
 
-        // Operators
         LatexSymbol("±", "\\pm", "Plus-Minus", "Operators", "plus minus error"),
         LatexSymbol("∓", "\\mp", "Minus-Plus", "Operators", "minus plus"),
         LatexSymbol("×", "\\times", "Cross / Times", "Operators", "multiply cross product times"),
@@ -58,7 +56,6 @@ object SymbolCatalog {
         LatexSymbol("a/b", "\\frac{•}{•}", "Fraction", "Operators", "fraction divide ratio"),
         LatexSymbol("nCk", "\\binom{•}{•}", "Binomial", "Operators", "choose binomial combination"),
 
-        // Relations
         LatexSymbol("≤", "\\le", "Less or Equal", "Relations", "less than equal leq"),
         LatexSymbol("≥", "\\ge", "Greater or Equal", "Relations", "greater than equal geq"),
         LatexSymbol("≠", "\\neq", "Not Equal", "Relations", "not equal different"),
@@ -74,7 +71,6 @@ object SymbolCatalog {
         LatexSymbol("∥", "\\parallel", "Parallel", "Relations", "parallel lines"),
         LatexSymbol("≔", "\\coloneqq", "Defined As", "Relations", "define assign colon equal"),
 
-        // Arrows
         LatexSymbol("→", "\\to", "Right Arrow", "Arrows", "to maps arrow right limit"),
         LatexSymbol("←", "\\leftarrow", "Left Arrow", "Arrows", "left arrow assign"),
         LatexSymbol("↔", "\\leftrightarrow", "Double Arrow", "Arrows", "both directions"),
@@ -86,7 +82,6 @@ object SymbolCatalog {
         LatexSymbol("↘", "\\searrow", "Southeast Arrow", "Arrows", "decreasing down right"),
         LatexSymbol("↪", "\\hookrightarrow", "Injection Hook", "Arrows", "inclusion embedding hook"),
 
-        // Calculus
         LatexSymbol("∑", "\\sum_{•}^{•}", "Summation", "Calculus", "sum series sigma"),
         LatexSymbol("∏", "\\prod_{•}^{•}", "Product", "Calculus", "product pi"),
         LatexSymbol("∫", "\\int_{•}^{•}", "Integral", "Calculus", "integral integrate"),
@@ -100,7 +95,6 @@ object SymbolCatalog {
         LatexSymbol("∂/∂x", "\\frac{\\partial •}{\\partial •}", "Partial Fraction", "Calculus", "partial derivative fraction"),
         LatexSymbol("ℓ", "\\ell", "Script L", "Calculus", "ell loss length"),
 
-        // Sets & Logic
         LatexSymbol("∈", "\\in", "Element Of", "Sets & Logic", "in belongs member element"),
         LatexSymbol("∉", "\\notin", "Not Element Of", "Sets & Logic", "not in"),
         LatexSymbol("⊂", "\\subset", "Proper Subset", "Sets & Logic", "subset contained"),
@@ -123,7 +117,6 @@ object SymbolCatalog {
         LatexSymbol("𝔼", "\\mathbb{E}", "Expectation", "Sets & Logic", "expected value probability"),
         LatexSymbol("ℙ", "\\mathbb{P}", "Probability", "Sets & Logic", "probability measure"),
 
-        // Delimiters
         LatexSymbol("( )", "\\left( • \\right)", "Auto Parentheses", "Delimiters", "parentheses brackets auto"),
         LatexSymbol("[ ]", "\\left[ • \\right]", "Auto Square Brackets", "Delimiters", "square brackets"),
         LatexSymbol("{ }", "\\left\\{ • \\right\\}", "Auto Curly Braces", "Delimiters", "set curly braces"),
@@ -133,7 +126,6 @@ object SymbolCatalog {
         LatexSymbol("⌊·⌋", "\\lfloor • \\rfloor", "Floor", "Delimiters", "floor round down"),
         LatexSymbol("⌈·⌉", "\\lceil • \\rceil", "Ceiling", "Delimiters", "ceil ceiling round up"),
 
-        // Accents
         LatexSymbol("x̂", "\\hat{•}", "Hat Estimator", "Accents", "hat estimate unit vector"),
         LatexSymbol("x̄", "\\bar{•}", "Overbar / Mean", "Accents", "bar mean conjugate"),
         LatexSymbol("x̃", "\\tilde{•}", "Tilde", "Accents", "tilde approx"),
@@ -143,7 +135,6 @@ object SymbolCatalog {
         LatexSymbol("x̅", "\\overline{•}", "Overline", "Accents", "overline closure conjugate"),
         LatexSymbol("x̲", "\\underline{•}", "Underline", "Accents", "underline"),
 
-        // Chemistry
         LatexSymbol("H₂O", "\\ce{H2O}", "Chemical Formula", "Chemistry", "chem water molecule mhchem"),
         LatexSymbol("⇌", "\\ce{<=>}", "Equilibrium Arrow", "Chemistry", "equilibrium reversible reaction"),
         LatexSymbol("⟶", "\\ce{->[•]}", "Reaction Arrow", "Chemistry", "yields catalyst reaction"),

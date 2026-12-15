@@ -101,7 +101,6 @@ fun EditorScreen(
     val editorController = remember(document.id, activeFile) { LatexEditorController() }
     val previewController = remember { PreviewController() }
 
-    // Background-analyzed intelligence state
     var diagnostics by remember { mutableStateOf<List<DiagnosticItem>>(emptyList()) }
     var outline by remember { mutableStateOf<List<OutlineNode>>(emptyList()) }
     var labels by remember { mutableStateOf<List<LabelRef>>(emptyList()) }
@@ -109,7 +108,6 @@ fun EditorScreen(
     var metrics by remember { mutableStateOf(DocumentMetrics(0, 0, 0, 0, 1, 1)) }
     var activeMath by remember { mutableStateOf<ActiveMathSpan?>(null) }
 
-    // Sheets & overlays
     var showFindBar by remember { mutableStateOf(false) }
     var findQuery by remember { mutableStateOf("") }
     var replaceQuery by remember { mutableStateOf("") }
@@ -126,12 +124,10 @@ fun EditorScreen(
     var showNewFileDialog by remember { mutableStateOf(false) }
     var selectedEquationAction by remember { mutableStateOf<String?>(null) }
 
-    // Compile inputs for preview
     var compiledMainSource by remember { mutableStateOf(repository.readFile(document.id, "main.tex")) }
     var bibContent by remember { mutableStateOf(repository.readBibContent(document.id)) }
     var subTexMap by remember { mutableStateOf(repository.readAllSubTexFiles(document.id)) }
 
-    // Atomic debounced autosave (350ms) + Live Analysis
     LaunchedEffect(content, activeFile) {
         delay(350L)
         withContext(Dispatchers.IO) {
@@ -159,14 +155,12 @@ fun EditorScreen(
         metrics = analyzed[4] as DocumentMetrics
     }
 
-    // Immediate save on leave
     DisposableEffect(docMeta.id, activeFile) {
         onDispose {
             repository.writeFile(docMeta.id, activeFile, content)
         }
     }
 
-    // Active math span & completions react instantaneously on cursor move
     LaunchedEffect(content, cursorPos, viewMode) {
         activeMath = if (viewMode == ViewMode.FOCUS && activeFile.endsWith(".tex")) {
             LatexAnalyzer.extractActiveMathSpan(content, cursorPos)
@@ -207,7 +201,6 @@ fun EditorScreen(
             .statusBarsPadding()
             .imePadding()
     ) {
-        // Minimal Apple-Grade Top Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -254,7 +247,6 @@ fun EditorScreen(
                 }
             }
 
-            // Segmented Spatial View Mode Pill (Focus / Split / Proof)
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
@@ -297,7 +289,6 @@ fun EditorScreen(
 
         HorizontalDivider(thickness = 0.5.dp, color = palette.hairline)
 
-        // Multi-File Project File Strip (visible when project has multiple files)
         if (docMeta.isProject || projectFilesList.size > 1) {
             Row(
                 modifier = Modifier
@@ -345,7 +336,6 @@ fun EditorScreen(
             HorizontalDivider(thickness = 0.5.dp, color = palette.hairline)
         }
 
-        // Inline Find & Replace Bar
         AnimatedVisibility(visible = showFindBar) {
             FindReplaceBar(
                 query = findQuery,
@@ -370,7 +360,6 @@ fun EditorScreen(
             )
         }
 
-        // Main Workspace Area
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -394,7 +383,6 @@ fun EditorScreen(
                             modifier = Modifier.fillMaxSize()
                         )
 
-                        // Floating Frosted-Glass Live Inline Math Lens
                         LiveMathLensOverlay(
                             activeMath = activeMath,
                             userMacros = userMacroMap,
@@ -405,7 +393,6 @@ fun EditorScreen(
 
                 ViewMode.SPLIT -> {
                     Column(Modifier.fillMaxSize()) {
-                        // Top Live Document Preview
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -434,7 +421,6 @@ fun EditorScreen(
                             )
                         }
 
-                        // Elastic Drag Handle with Magnetic Snap Detents (0.35, 0.50, 0.65)
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -468,7 +454,6 @@ fun EditorScreen(
                             )
                         }
 
-                        // Bottom Source Editor
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -515,7 +500,6 @@ fun EditorScreen(
                             }
                         )
 
-                        // Floating Paper Theme Switcher Pill (White / Ivory / Dark)
                         Row(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
@@ -551,7 +535,6 @@ fun EditorScreen(
             }
         }
 
-        // Adaptive Contextual Symbol Rail (Docked seamlessly above IME in Focus & Split modes)
         if (viewMode != ViewMode.PROOF) {
             ContextualSymbolRail(
                 completions = completions,
@@ -567,8 +550,6 @@ fun EditorScreen(
             )
         }
     }
-
-    // ==================== SHEETS & DIALOGS ====================
 
     if (showSymbolSheet) {
         SymbolDictionarySheet(
@@ -737,7 +718,6 @@ fun EditorScreen(
                 Text("Document Tools", style = MaterialTheme.typography.headlineSmall, color = palette.inkPrimary)
                 Spacer(Modifier.height(12.dp))
 
-                // Metrics strip
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -836,7 +816,6 @@ fun EditorScreen(
         )
     }
 
-    // Long-Press Equation Export Sheet
     selectedEquationAction?.let { eqLatex ->
         ModalBottomSheet(onDismissRequest = { selectedEquationAction = null }, containerColor = palette.surface) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 28.dp)) {

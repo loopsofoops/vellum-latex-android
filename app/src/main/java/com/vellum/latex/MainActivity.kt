@@ -88,7 +88,6 @@ class MainActivity : ComponentActivity() {
         repository = VellumRepository(applicationContext)
         VellumHaptics.enabled = repository.getHapticsEnabledPref()
 
-        // Handle incoming "Open With Vellum" .tex files
         if (intent?.action == Intent.ACTION_VIEW && intent.data != null) {
             handleExternalUriImport(intent.data!!)
         }

@@ -92,7 +92,6 @@ class LatexEditorController {
             caretOffset = idx + selected.length
         } else if (textToInsert.contains("•")) {
             val firstMarker = textToInsert.indexOf("•")
-            // Replace first placeholder immediately so user can type cleanly, keep remaining '•' as tab-stops!
             textToInsert = textToInsert.replaceFirst("•", "")
             caretOffset = firstMarker
         } else if (textToInsert.contains("|")) {
@@ -108,15 +107,11 @@ class LatexEditorController {
         et.requestFocus()
     }
 
-    /**
-     * Jumps cleanly to the next '•' tab-stop placeholder, or steps right outside the enclosing '}', ')', ']', or '$'.
-     */
     fun jumpNextSlot() {
         val et = editText ?: return
         val text = et.text?.toString() ?: return
         val pos = et.selectionEnd.coerceIn(0, text.length)
 
-        // 1. Search ahead for next placeholder '•'
         val nextDot = text.indexOf('•', pos)
         if (nextDot != -1 && nextDot - pos < 180) {
             et.text?.delete(nextDot, nextDot + 1)
@@ -124,7 +119,6 @@ class LatexEditorController {
             return
         }
 
-        // 2. Otherwise step cleanly past the next closing delimiter
         val closers = charArrayOf('}', ')', ']', '$')
         for (i in pos until min(text.length, pos + 48)) {
             if (text[i] in closers) {
@@ -192,7 +186,6 @@ class VellumNativeEditText(context: Context) : EditText(context) {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                 if (suppressWatcher || s == null) return
-                // Smart auto-close '{' on single character insertion
                 if (count == 1 && before == 0 && start < s.length) {
                     val inserted = s[start]
                     if (inserted == '{' && (start == 0 || s[start - 1] != '\\')) {
@@ -271,7 +264,6 @@ class VellumNativeEditText(context: Context) : EditText(context) {
         val str = sp.toString()
         if (str.isEmpty()) return
 
-        // Clear previous syntax spans
         sp.getSpans(0, sp.length, ForegroundColorSpan::class.java).forEach { sp.removeSpan(it) }
         sp.getSpans(0, sp.length, BackgroundColorSpan::class.java).forEach { sp.removeSpan(it) }
         sp.getSpans(0, sp.length, StyleSpan::class.java).forEach { sp.removeSpan(it) }
@@ -280,19 +272,16 @@ class VellumNativeEditText(context: Context) : EditText(context) {
 
         val flags = Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
 
-        // 1. Soft math span washes ($...$, $$...$$, \[...\])
         val mathWash = pal.syntaxMathTint.toArgb()
         Regex("""(\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\]|\$[^$\n]+\$)""").findAll(str).forEach { m ->
             sp.setSpan(BackgroundColorSpan(mathWash), m.range.first, m.range.last + 1, flags)
         }
 
-        // 2. LaTeX commands in calm slate-indigo
         val cmdColor = pal.syntaxCommand.toArgb()
         Regex("""\\[a-zA-Z]+\*?""").findAll(str).forEach { m ->
             sp.setSpan(ForegroundColorSpan(cmdColor), m.range.first, m.range.last + 1, flags)
         }
 
-        // 3. Structural delimiters subtly dimmed
         val delimColor = pal.syntaxDelimiter.toArgb()
         for (i in str.indices) {
             val c = str[i]
@@ -301,7 +290,6 @@ class VellumNativeEditText(context: Context) : EditText(context) {
             }
         }
 
-        // 4. Typographic scaling of Section Headings in raw source
         Regex("""\\(chapter|section|subsection)\*?\{([^}]+)\}""").findAll(str).forEach { m ->
             val scale = when (m.groupValues[1]) {
                 "chapter" -> 1.32f
@@ -315,7 +303,6 @@ class VellumNativeEditText(context: Context) : EditText(context) {
             }
         }
 
-        // Markdown headings in zero-boilerplate mode
         if (!str.contains("\\begin{document}")) {
             Regex("""^(#{1,3})\s+(.+)$""", RegexOption.MULTILINE).findAll(str).forEach { m ->
                 val scale = if (m.groupValues[1].length == 1) 1.24f else 1.12f
@@ -324,14 +311,12 @@ class VellumNativeEditText(context: Context) : EditText(context) {
             }
         }
 
-        // 5. Comments in calm italic gray
         val comColor = pal.syntaxComment.toArgb()
         Regex("""(?<!\\)%.*$""", RegexOption.MULTILINE).findAll(str).forEach { m ->
             sp.setSpan(ForegroundColorSpan(comColor), m.range.first, m.range.last + 1, flags)
             sp.setSpan(StyleSpan(Typeface.ITALIC), m.range.first, m.range.last + 1, flags)
         }
 
-        // 6. Diagnostic underlines
         val warnColor = pal.warning.toArgb()
         diagnostics.forEach { d ->
             val s = d.startOffset.coerceIn(0, sp.length)

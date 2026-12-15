@@ -72,7 +72,6 @@ fun ContextualSymbolRail(
             .border(0.5.dp, palette.hairline)
     ) {
         if (trackpadMode) {
-            // 1:1 Haptic Trackpad Scrubber Mode
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -135,7 +134,6 @@ fun ContextualSymbolRail(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (completions.isNotEmpty()) {
-                    // Contextual Autocomplete Mode
                     Row(
                         modifier = Modifier
                             .weight(1f)
@@ -173,7 +171,6 @@ fun ContextualSymbolRail(
                         }
                     }
                 } else {
-                    // Primary Adaptive Dual-Action Symbol Keys (Tap / Swipe-Up)
                     Row(
                         modifier = Modifier
                             .weight(1f)
@@ -181,7 +178,6 @@ fun ContextualSymbolRail(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Undo / Redo subtle utility keys
                         RailUtilityButton(enabled = canUndo, onClick = { VellumHaptics.tap(view); onUndo() }) {
                             VIcon("undo", if (canUndo) palette.inkPrimary else palette.inkTertiary, 17.dp)
                         }
@@ -235,7 +231,6 @@ fun ContextualSymbolRail(
                             }
                         }
 
-                        // Quick launchers for Visual Builders & Trackpad
                         RailUtilityButton(enabled = true, onClick = { VellumHaptics.tap(view); onOpenSymbols() }) {
                             VIcon("sigma", palette.inkPrimary, 17.dp)
                         }
@@ -261,7 +256,6 @@ fun ContextualSymbolRail(
 
                 Spacer(Modifier.width(6.dp))
 
-                // Thumb-reachable Next Tab-Stop Jump Button (→|)
                 Box(
                     modifier = Modifier
                         .height(36.dp)

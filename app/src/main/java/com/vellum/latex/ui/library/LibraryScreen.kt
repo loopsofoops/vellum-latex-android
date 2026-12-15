@@ -85,7 +85,6 @@ fun LibraryScreen(
         ) {
             Spacer(Modifier.height(14.dp))
 
-            // Header Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -127,7 +126,6 @@ fun LibraryScreen(
 
             Spacer(Modifier.height(14.dp))
 
-            // Recessed Translucent Search Pill
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -159,7 +157,6 @@ fun LibraryScreen(
 
             Spacer(Modifier.height(12.dp))
 
-            // Segmented Filter Control
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -247,7 +244,6 @@ fun LibraryScreen(
         }
     }
 
-    // New Document & Offline Template Gallery Sheet
     if (showCreateSheet) {
         val templates = remember { repository.builtInTemplates() }
         ModalBottomSheet(onDismissRequest = { showCreateSheet = false }, containerColor = palette.surface) {

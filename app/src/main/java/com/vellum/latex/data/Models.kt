@@ -82,7 +82,7 @@ data class ExportConfig(
     val marginMm: Int = 22,
     val fontFamily: PrintFontFamily = PrintFontFamily.LATIN_MODERN,
     val fontSizePt: Int = 11,
-    val columns: Int = 0, // 0 = auto from document, 1 = single, 2 = two-col
+    val columns: Int = 0,
     val bibStyle: BibStyle = BibStyle.IEEE,
     val paperTheme: PaperTheme = PaperTheme.WHITE,
     val showPageNumbers: Boolean = true,
@@ -106,7 +106,7 @@ data class OutlineNode(
     val level: Int,
     val line: Int,
     val offset: Int,
-    val kind: String // "section", "figure", "table", "todo"
+    val kind: String
 )
 
 data class LabelRef(

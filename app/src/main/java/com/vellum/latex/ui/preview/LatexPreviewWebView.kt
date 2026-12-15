@@ -15,13 +15,11 @@ import android.webkit.WebViewClient
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.WebViewAssetLoader
 import com.vellum.latex.data.ExportConfig
 import org.json.JSONObject
-import java.io.File
 
 class PreviewController {
     var webView: WebView? = null
@@ -135,7 +133,6 @@ fun createHardenedPreviewWebView(
             }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                // Strictly air-gapped: block all external navigation
                 return true
             }
 

@@ -114,7 +114,6 @@ fun PdfExportStudioSheet(
 
             Spacer(Modifier.height(12.dp))
 
-            // Live Print-Formatted Miniature Preview
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -136,7 +135,6 @@ fun PdfExportStudioSheet(
 
             Spacer(Modifier.height(14.dp))
 
-            // Paper Size Selector
             Text("Paper Format", style = MaterialTheme.typography.labelMedium, color = palette.inkSecondary)
             Spacer(Modifier.height(6.dp))
             Row(
@@ -153,7 +151,6 @@ fun PdfExportStudioSheet(
 
             Spacer(Modifier.height(12.dp))
 
-            // Font Family Selector
             Text("Typography", style = MaterialTheme.typography.labelMedium, color = palette.inkSecondary)
             Spacer(Modifier.height(6.dp))
             Row(
@@ -170,7 +167,6 @@ fun PdfExportStudioSheet(
 
             Spacer(Modifier.height(12.dp))
 
-            // Font Size & Margins
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text("Base Size: ${config.fontSizePt}pt", style = MaterialTheme.typography.labelMedium, color = palette.inkSecondary)
@@ -192,7 +188,6 @@ fun PdfExportStudioSheet(
                 }
             }
 
-            // Columns & Citations
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StudioChip("Auto Col", config.columns == 0) { config = config.copy(columns = 0); onConfigChanged(config) }
                 StudioChip("1-Column", config.columns == 1) { config = config.copy(columns = 1); onConfigChanged(config) }
@@ -230,7 +225,6 @@ fun PdfExportStudioSheet(
 
             Spacer(Modifier.height(14.dp))
 
-            // Primary PDF Actions
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
                     onClick = { generateVectorPdf(onPdfReadyToSave) },
@@ -253,7 +247,6 @@ fun PdfExportStudioSheet(
 
             Spacer(Modifier.height(10.dp))
 
-            // Secondary Formats (System Print, .tex, .zip)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SecondaryExportButton("System Print", Modifier.weight(1f)) {
                     val wv = printPreviewController.webView ?: return@SecondaryExportButton

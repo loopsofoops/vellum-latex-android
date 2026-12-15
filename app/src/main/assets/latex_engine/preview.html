@@ -115,7 +115,6 @@
     } catch (e) {}
   };
 
-  // Bidirectional tap-to-source SyncTeX
   document.addEventListener("click", function (ev) {
     var blk = ev.target.closest("[data-line]");
     if (blk && window.VellumBridge && window.VellumBridge.onTapLine) {
@@ -126,7 +125,6 @@
     }
   });
 
-  // Long-press on equation -> native action sheet
   document.addEventListener("touchstart", function (ev) {
     var eq = ev.target.closest("[data-latex]");
     if (!eq) return;

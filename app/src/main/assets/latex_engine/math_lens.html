@@ -65,7 +65,6 @@
         lens.classList.remove("stale");
         lens.innerHTML = html;
       } catch (syntaxErr) {
-        // Forgiving calm UX: hold last valid render at 62% opacity while mid-typing
         if (lastValidHtml) {
           lens.classList.add("stale");
           lens.innerHTML = lastValidHtml;

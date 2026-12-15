@@ -99,7 +99,7 @@ val VellumTypography = Typography(
 
 @Composable
 fun VellumTheme(
-    themeMode: Int = 0, // 0=system, 1=light, 2=dark
+    themeMode: Int = 0,
     content: @Composable () -> Unit
 ) {
     val useDark = when (themeMode) {

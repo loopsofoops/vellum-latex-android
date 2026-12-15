@@ -13,7 +13,7 @@ data class CompletionSuggestion(
 )
 
 data class DiffLine(
-    val type: Char, // ' ', '+', '-'
+    val type: Char,
     val text: String
 )
 
@@ -100,7 +100,6 @@ object LatexAnalyzer {
     fun extractActiveMathSpan(text: String, cursor: Int): ActiveMathSpan? {
         if (text.isEmpty() || cursor < 0 || cursor > text.length) return null
 
-        // Check display environments first
         val envRe = Regex("""\\begin\{(equation|align|gather|multline)\*?\}([\s\S]*?)\\end\{\1\*?\}""")
         for (m in envRe.findAll(text)) {
             if (cursor in m.range.first..(m.range.last + 1)) {
@@ -111,7 +110,6 @@ object LatexAnalyzer {
             }
         }
 
-        // Check \[ ... \]
         val brRe = Regex("""\\\[([\s\S]*?)\\\]""")
         for (m in brRe.findAll(text)) {
             if (cursor in m.range.first..(m.range.last + 1)) {
@@ -119,7 +117,6 @@ object LatexAnalyzer {
             }
         }
 
-        // Check $$ ... $$
         val ddRe = Regex("""\$\$([\s\S]*?)\$\$""")
         for (m in ddRe.findAll(text)) {
             if (cursor in m.range.first..(m.range.last + 1)) {
@@ -127,7 +124,6 @@ object LatexAnalyzer {
             }
         }
 
-        // Check $ ... $ (non-escaped single dollar on same paragraph)
         var i = 0
         val len = text.length
         while (i < len) {
@@ -167,7 +163,6 @@ object LatexAnalyzer {
             cursor > 0 && (text[cursor - 1] == '{' || text[cursor - 1] == '}') -> cursor - 1
             cursor < text.length && (text[cursor] == '{' || text[cursor] == '}') -> cursor
             else -> {
-                // Find nearest enclosing { ... }
                 var depth = 0
                 var openPos = -1
                 for (i in min(cursor - 1, text.length - 1) downTo 0) {
@@ -296,7 +291,6 @@ object LatexAnalyzer {
             return max(1, hi + 1)
         }
 
-        // 1. Check brace balance ignoring comments and escaped braces
         val braceStack = ArrayDeque<Int>()
         var inComment = false
         var i = 0
@@ -343,7 +337,6 @@ object LatexAnalyzer {
             )
         }
 
-        // 2. Check \begin{env} ... \end{env}
         val envStack = ArrayDeque<Triple<String, Int, Int>>()
         val envTokenRe = Regex("""\\(begin|end)\{([^}]+)\}""")
         for (m in envTokenRe.findAll(text)) {
@@ -396,7 +389,6 @@ object LatexAnalyzer {
             )
         }
 
-        // 3. Check unmatched single $ count
         var dollarCount = 0
         var lastDollarPos = 0
         var idx = 0
@@ -442,7 +434,6 @@ object LatexAnalyzer {
         if (cursor <= 0 || cursor > text.length) return emptyList()
         val before = text.substring(max(0, cursor - 40), cursor)
 
-        // 1. \ref{...} or \eqref{...}
         val refMatch = Regex("""\\(?:eq)?ref\{([^}]*)$""").find(before)
         if (refMatch != null) {
             val prefix = refMatch.groupValues[1].lowercase()
@@ -456,7 +447,6 @@ object LatexAnalyzer {
             }
         }
 
-        // 2. \cite{...}
         val citeMatch = Regex("""\\cite[pt]?\{([^}]*)$""").find(before)
         if (citeMatch != null) {
             val prefix = citeMatch.groupValues[1].substringAfterLast(",").trim().lowercase()
@@ -474,12 +464,10 @@ object LatexAnalyzer {
             }
         }
 
-        // 3. \command completion
         val cmdMatch = Regex("""(\\[a-zA-Z]*)$""").find(before)
         if (cmdMatch != null) {
             val typed = cmdMatch.groupValues[1]
             if (typed.length == 1) {
-                // Just typed '\': show top contextual items
                 val inTabular = text.substring(max(0, cursor - 400), cursor).let {
                     it.lastIndexOf("\\begin{tabular}") > it.lastIndexOf("\\end{tabular}")
                 }

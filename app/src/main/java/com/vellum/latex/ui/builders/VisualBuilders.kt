@@ -59,7 +59,6 @@ fun SymbolDictionarySheet(
             Text("Symbol Dictionary", style = MaterialTheme.typography.headlineSmall, color = palette.inkPrimary)
             Spacer(Modifier.height(10.dp))
 
-            // Natural-language offline search field
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -162,9 +161,8 @@ fun TableAndMatrixStudioSheet(
 ) {
     val palette = LocalVellumPalette.current
     val view = LocalView.current
-    var mode by remember { mutableStateOf("TABLE") } // "TABLE" or "MATRIX"
+    var mode by remember { mutableStateOf("TABLE") }
 
-    // Table state
     var rows by remember { mutableIntStateOf(3) }
     var cols by remember { mutableIntStateOf(3) }
     var useBooktabs by remember { mutableStateOf(true) }
@@ -178,7 +176,6 @@ fun TableAndMatrixStudioSheet(
         }
     }
 
-    // Matrix state
     var matEnv by remember { mutableStateOf("bmatrix") }
 
     ModalBottomSheet(
@@ -226,7 +223,6 @@ fun TableAndMatrixStudioSheet(
 
             Spacer(Modifier.height(14.dp))
 
-            // Dimension controls
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -248,7 +244,6 @@ fun TableAndMatrixStudioSheet(
                     Switch(checked = useBooktabs, onCheckedChange = { useBooktabs = it })
                 }
 
-                // Alignment per column
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -274,7 +269,6 @@ fun TableAndMatrixStudioSheet(
                     }
                 }
             } else {
-                // Bracket environment picker
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -304,7 +298,6 @@ fun TableAndMatrixStudioSheet(
 
             Spacer(Modifier.height(12.dp))
 
-            // Interactive editable grid
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
